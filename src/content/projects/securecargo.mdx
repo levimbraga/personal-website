@@ -4,7 +4,7 @@ description: "Physics-tested cargo securement: a photo of a truck's load is read
 summary: "Simulate the trip before the truck leaves. Photo → MuJoCo physics in seven situations → the smallest fix that passes, proven by simulating it again. Built in three days for Hack Brasil 2026."
 pubDatetime: 2026-11-20T00:42:00-03:00
 modDatetime: 2026-11-22T22:28:00-03:00
-status: "Stopped in November 2026"
+status: "Stopped in November 2026 · static showcase since December"
 repo: "https://github.com/levimbraga/secure-cargo"
 url: "https://securecargo.app"
 tech:
@@ -40,8 +40,11 @@ simulating again.
 > [!NOTE] Where this stands
 > I built it for Hack Brasil 2026, in the Logistics & Automation track, in three
 > days: 288 commits between 20 and 22 November. Then I concluded it did not
-> make sense to carry the project on, and stopped. The site and the repository
-> are still up.
+> make sense to carry the project on, and stopped. In December the site became
+> a static showcase: the [sample inspections](https://securecargo.app/app/new),
+> the examples and the live lab, all computed in advance. Sign-in, photo
+> analysis and the API are gone, and the data they held was deleted. The
+> repository stays public with the whole system in it.
 
 It is about **securement**, not theft: whether the load is tied down correctly,
 under Brazil's CONTRAN Resolution 945/2022 for lashing and 882/2021 for weights
@@ -266,7 +269,7 @@ long as its slowest situation:
     { name: "One instance per situation", values: [15, 15] },
   ]}
   unit=" s"
-  note="Before: a battery took 50–66 s and a fix up to 128 s. After: a battery took 15 s cold and 6 s warm, a fix 15 s. Measured on the live API."
+  note="Before: a battery took 50–66 s and a fix up to 128 s. After: a battery took 15 s cold and 6 s warm, a fix 15 s. Measured on the live API, before it was shut down."
 />
 
 Then I measured what it costs, because seven containers instead of one is not
@@ -324,8 +327,10 @@ the photo reading returned, and the reading could improve later.
 
 The honest version is short: three days in, I concluded it did not make sense to
 carry the project on, and I stopped on 22 November, eight days before the
-deadline. The repository stays public; its only later commit, on 8 December,
-changed how the landing page serves its images.
+deadline. In December I turned the site into a static showcase: what was
+computed in advance stays, everything that needed an account, a model call or
+the server is gone, and the API, its database and its photo storage were
+deleted. The code for all of it is still in the repository.
 
 What it would have needed, had it continued:
 
