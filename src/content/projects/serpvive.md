@@ -6,6 +6,7 @@ pubDatetime: 2026-03-07T21:34:05-03:00
 modDatetime: 2026-08-20T00:00:00-03:00
 status: "Paused since April 2026"
 repo: "https://github.com/levimbraga/serpvive"
+url: "https://serpvive.com"
 tech:
   - Next.js
   - TypeScript
@@ -23,9 +24,11 @@ tags:
   - architecture
   - measurement
   - build-log
+cover:
+  kind: image
+  src: "@/assets/images/covers/serpvive.png"
+  alt: "The top of a SerpVive report for /blog/jade-plant-care-guide: 1 click, 174 impressions, average position 54, a content analysis of the search results and a topic-coverage bar at 14 of 16"
 ---
-
-[SerpVive Website](https://serpvive.com)
 
 **A content decay monitor for blogs.** It connects to Google Search Console,
 detects which pages are losing organic traffic using a deterministic scoring

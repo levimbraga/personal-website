@@ -549,7 +549,12 @@ Pagefind, built from the **compiled** site. Two consequences:
 ## Projects are a separate collection
 
 Projects live in `src/content/projects/`, not `src/content/posts/`, and have
-their own frontmatter — see [SETUP.md](SETUP.md#adding-a-project). Everything in
+their own frontmatter — see [SETUP.md](SETUP.md#adding-a-project). The `/projects/`
+index shows each one with its `cover` (an image from `src/assets/images/covers/`
+or a short muted looping video from `public/projects/`) beside the summary and
+its links — `ProjectShowcase.astro`. Clips play only while on screen and not at
+all under `prefers-reduced-motion`. The home and tag pages keep the plain
+`ProjectCard`, so posts and projects look alike there. Everything in
 this document about callouts, Shiki, Mermaid, images, tables and footnotes
 applies to a project page identically: the two page types share one layout and
 one enhancement script, on purpose.

@@ -80,6 +80,30 @@ const projects = defineCollection({
       tags: z.array(z.string()).default([]),
       ogImage: image().or(z.string()).optional(),
       canonicalURL: z.string().optional(),
+      /**
+       * The visual next to the project on the /projects/ index: what the
+       * thing looks like, before any words. An image goes through `astro:assets`
+       * like any other; a video lives in `public/projects/` as `<src>.webm`,
+       * `<src>.mp4` and a `<src>.webp` poster, because Astro does not process
+       * video.
+       */
+      cover: z
+        .discriminatedUnion("kind", [
+          z.object({
+            kind: z.literal("image"),
+            src: image(),
+            alt: z.string(),
+          }),
+          z.object({
+            kind: z.literal("video"),
+            /** Path under `public/`, without extension, e.g. `/projects/x`. */
+            src: z.string(),
+            alt: z.string(),
+            /** `contain` keeps the whole frame, e.g. a terminal's text. */
+            fit: z.enum(["cover", "contain"]).default("cover"),
+          }),
+        ])
+        .optional(),
     }),
 });
 

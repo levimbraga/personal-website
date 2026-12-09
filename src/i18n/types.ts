@@ -14,6 +14,10 @@ export interface UIStrings {
   card: {
     post: string;
     project: string;
+    /** The project index's links: its page here, its live site, its source. */
+    readMore: string;
+    website: string;
+    code: string;
   };
   post: {
     publishedAt: string;

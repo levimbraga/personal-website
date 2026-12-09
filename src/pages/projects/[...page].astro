@@ -5,7 +5,7 @@ import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
 import Breadcrumb from "@/components/Breadcrumb.astro";
 import Main from "@/components/Main.astro";
-import ProjectCard from "@/components/ProjectCard.astro";
+import ProjectShowcase from "@/components/ProjectShowcase.astro";
 import Footer from "@/components/Footer.astro";
 import Pagination from "@/components/Pagination.astro";
 import { getSortedProjects } from "@/utils/getSortedProjects";
@@ -41,7 +41,7 @@ const t = useTranslations(locale);
 
   <Main pageTitle={t.pages.projectsTitle} pageDesc={t.pages.projectsDesc}>
     <ul>
-      {page.data.map(project => <ProjectCard {...project} />)}
+      {page.data.map(project => <ProjectShowcase {...project} />)}
     </ul>
   </Main>
 

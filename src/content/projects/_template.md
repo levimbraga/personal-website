@@ -12,6 +12,13 @@ tech:
   - PostgreSQL
 featured: false
 draft: true
+# The visual on the /projects/ index, shown at 16:10. An image goes through
+# astro:assets; a video needs <src>.webm, <src>.mp4 and a <src>.webp poster in
+# public/ (fit: contain keeps the whole frame instead of filling it).
+cover:
+  kind: image
+  src: "@/assets/images/covers/project-name.png"
+  alt: "What the picture shows, for someone who cannot see it."
 ---
 
 Files starting with `_` are ignored by the content loader, so this template is

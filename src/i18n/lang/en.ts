@@ -18,6 +18,9 @@ export default {
   card: {
     post: "Post",
     project: "Project",
+    readMore: "Read the write-up",
+    website: "Website",
+    code: "Code",
   },
   post: {
     publishedAt: "Published at",
