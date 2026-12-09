@@ -1,9 +1,9 @@
 ---
 title: "Ormaos"
-description: "A recorder for Python executions: every call, every exception — including the swallowed ones — I/O and dropped log records, read back one short answer at a time by a developer or a coding agent. Standard library only, fail-open, measured against a raw trace with blind-graded agent runs."
+description: "A recorder for Python executions: every call of your code, every exception — including the swallowed ones — I/O and dropped log records, read back one short answer at a time by a developer or a coding agent. Standard library only, fail-open, measured against a raw trace with blind-graded agent runs."
 summary: "Records what happened inside a Python execution — the runtime context for your coding agent and for you. Built on sys.monitoring, benchmarked with 216 isolated agent runs."
 pubDatetime: 2026-11-11T09:00:00-03:00
-modDatetime: 2026-11-30T17:42:00-03:00
+modDatetime: 2026-11-30T01:15:44-03:00
 status: "Paused since December 2026"
 repo: "https://github.com/ormaos/ormaos-python"
 url: "https://ormaos.com"
@@ -32,7 +32,7 @@ runtime context for your agent and for you.** You put `ormaos run --` in front
 of a command. The program runs unchanged, with its own output and exit code.
 Afterwards, `.ormaos/r1/` holds what it did: the calls of your code with the
 shape of their data, every exception including the ones that were caught and
-never shown, every database, file, subprocess and HTTP call tied to the line
+never shown, every SQLite, file, subprocess and HTTP call tied to the line
 that caused it, and the `logging` records — including the ones the log level
 threw away.
 
@@ -48,7 +48,7 @@ threw away.
 ## The problem, in one job
 
 A nightly inventory sync prints `sync finished: OK` and exits 0. Six of its 36
-orders were skipped. The culprit is ten lines that look responsible:
+orders were skipped. The culprit is a dozen lines that look responsible:
 
 ```python file="order-sync/job.py"
 def sync_orders(conn, orders):
@@ -79,6 +79,7 @@ reset: data/orders.csv restored
 sync finished: OK
 ormaos: r1 exit 0 in …s: 1 Python process, 322 calls, 7 exceptions (6 swallowed), 182 io
 ormaos: swallowed 6x validate.SkuFormatError at job.py:57, raised at validate.py:24 [r1:e1]
+ormaos: not collected: io: reads of the 1 file opened at fetch.py:26: opened for reading, and no `read` call by Python code was seen on a file of that name: if it was read, that was inside C code (a file that is iterated, `for line in f`, `csv.reader`)
 ormaos: saved in .ormaos/r1, next: ormaos exceptions r1:e1 | ormaos tree r1:c1
 
 $ ormaos exceptions r1:e1
@@ -100,8 +101,8 @@ record. That is the whole interface: a reader, human or agent, walks the
 recording one bounded answer at a time instead of loading a trace.
 
 The [demo page](https://ormaos.com/demo/) is that walk, in the browser, with
-nothing to install: two recorded jobs, and every command of every `next:` line
-is a button.
+nothing to install: two recorded jobs, and up to 60 commands of their `next:`
+lines per job, each a button.
 
 ![The Ormaos demo terminal in a browser: tabs for the order-sync and freight-quote jobs, the output of ormaos tree r1:c1 showing the call tree with addresses like r1:c130 sync_orders and a note "swallowed 6x validate.SkuFormatError", and clickable next: buttons for ormaos exceptions r1:e1 and ormaos tree r1:c19](@/assets/images/ormaos-demo-terminal.png)
 
@@ -125,11 +126,10 @@ Calls and exceptions come from **`sys.monitoring`** (PEP 669, Python 3.12+),
 not `settrace`. It can enable events per code object and return `DISABLE` for
 library code, which is what makes recording only *your* code affordable.
 Nothing in the program is wrapped or replaced. I/O comes from **audit hooks**
-(PEP 578) plus a per-connection SQLite trace callback, with every SQL literal
-replaced by `?` before it is stored.
+(PEP 578) plus a per-connection SQLite trace callback, with SQL literals
+replaced by `?` before they are stored.
 
-Child processes are the part I like most, because the whole mechanism is one
-line in a `.pth` file — Python executes it at interpreter start-up, in every
+Child processes take one line. The whole mechanism is a `.pth` file — Python executes it at interpreter start-up, in every
 process, and it does nothing unless `ORMAOS_DIR` is set:
 
 ```python file="ormaos.pth"
@@ -214,7 +214,7 @@ flowchart TD
     P["9 small programs, one per kind of developer<br/>web backend · data pipeline · notebook · ML training<br/>RL env · AI app · agent change · 2 night jobs"] --> Q
     Q["Questions written by a model<br/>that saw only the code and the output,<br/>never Ormaos — 71 kept, none edited"] --> O
     O["Answers from an independent oracle:<br/>a second run under sys.settrace,<br/>never the recording"] --> A
-    A{"4 arms, same folder, same task text"} --> N["none<br/>the folder only"]
+    A{"4 arms, same folder,<br/>same task text + one sentence per arm"} --> N["none<br/>the folder only"]
     A --> R["raw<br/>+ a VizTracer trace"]
     A --> OR["ormaos<br/>+ the recording"]
     A --> OV["ormaos-values<br/>+ recording with --values"]
@@ -228,7 +228,7 @@ run started.
 
 <BarChart
   title="knows2: mean score per arm"
-  subtitle="Share of 213 questions answered right, Claude Code, 27 runs per arm per model"
+  subtitle="Mean share of questions answered right — 71 questions, 213 answers per arm, 27 runs per arm per model"
   categories={["none — folder only", "raw — + VizTracer trace", "ormaos — + recording", "ormaos-values"]}
   series={[
     { name: "claude-opus-5-5", values: [0.68, 0.87, 0.95, 0.95] },
@@ -260,7 +260,8 @@ only existed at run time:
 The comparison I find most useful crosses the models: **the cheaper model with a
 recording answered 202 of 213 right, for $1.76 across 27 runs; the more capable
 model with only the folder answered 147, for $2.59.** Their intervals — 0.90 to
-0.99 and 0.54 to 0.82 — do not overlap. Context mattered more than the model.
+0.99 and 0.54 to 0.82 — do not overlap. In this benchmark, the context made
+more difference than the model.
 
 ### What it costs
 
@@ -272,7 +273,7 @@ the folder alone Ormaos was never cheaper:
   subtitle="claude-opus-5-5, 27 runs per arm"
   categories={["none", "raw", "ormaos", "ormaos-values"]}
   series={[{ name: "Median tokens", values: [45984, 65839, 91495, 108912] }]}
-  note="Per right answer the picture changes: 10,184 tokens for none, 13,428 for raw, 12,873 for ormaos. With Sonnet, ormaos (10,357) was cheaper per right answer than raw (13,745)."
+  note="Per right answer, Ormaos comes out cheaper than raw: 12,873 tokens against 13,428 with Opus, 10,357 against 13,745 with Sonnet. The folder alone stays cheapest, at 10,184."
 />
 
 Against a raw trace it depends on the task: Ormaos used fewer tokens than
@@ -298,7 +299,7 @@ trace:
 > myself — it scored Ormaos at 1.00, and I replaced it with knows2 precisely
 > because I could have been writing questions the recording was good at.
 
-An earlier, informal test taught me the most. On the original order-sync,
+An earlier, informal test drew the boundary. On the original order-sync,
 agents *without* Ormaos found the bug just as well — they lowered the log level,
 ran the job again, and read the warnings. The recording only matters when the
 run cannot be repeated: the night's input is gone, the sales system has moved
@@ -324,14 +325,14 @@ result written and pushed before the run (it held within 7.4% and 1.6%):
   note="Without Ormaos: 85.4 ms (CPU) and 36.3 ms (I/O). The CPU workload is the worst case on purpose — cost grows with the number of calls."
 />
 
-**About ×30 on call-heavy code.** That number is why the README answers "Can I
-run it in production?" with "Not yet". It is fine for a nightly job, a test
+**About ×30 on call-heavy code.** The demo page answers "Can I run it in
+production?" with "Not yet": no production run was ever measured. It is fine for a nightly job, a test
 run, a notebook; it is not something to leave on in a request path. Making it
 cheap enough to leave on was always the next mountain.
 
 ## How it is tested
 
-- **ormaos-python:** 248 test functions across 39 files, about 9,400 lines of
+- **ormaos-python:** 245 test functions across 39 files, about 9,100 lines of
   tests for 10,500 lines of code — 364 passing on Python 3.12 and 3.13, 365 on
   3.14. CI runs Linux on 3.12, 3.13 and 3.14 and macOS on 3.12 and 3.14, with
   `ruff`, `mypy --strict` and `gitleaks` over the full history.
@@ -339,15 +340,16 @@ cheap enough to leave on was always the next mountain.
   NumPy, PyTorch on CPU, a Jupyter notebook through nbclient, and coverage.py —
   which also uses `sys.monitoring` and has to coexist with it. Ormaos claims
   tool id 4, or 3 if 4 is taken, and steps aside if both are in use.
-- **The README is tested.** CI installs the built package into the demo's
-  environment and runs the README's "Try it in a minute" commands verbatim. The
-  docs site re-runs the CLI at pinned commits and fails the build if any output
-  or any number in its prose drifted from a measured source.
+- **The README is tested.** CI runs the README's "Try it in a minute" commands
+  verbatim, and checks the README's outputs against a real run of the built
+  package. The docs site re-runs the CLI at pinned commits and must reproduce
+  its outputs byte for byte, and its build fails on any measured number in the
+  prose without a source.
 
 ## Where the idea came from
 
 The name is older than the product. In April 2026, *OrmaOS* was a landing page
-for an audit-log API for SaaS — a weekend of Next.js and a waitlist that never
+for an audit-log API for SaaS — two days of Next.js and a waitlist that never
 became code. In September I kept the name and moved the idea to where I
 actually wanted to work: what happens inside a Python execution. The September
 plan had recording levels, a local server and a hosted beta. What shipped in

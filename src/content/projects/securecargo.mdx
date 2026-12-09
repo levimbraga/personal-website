@@ -1,7 +1,7 @@
 ---
 title: "SecureCargo"
 description: "Physics-tested cargo securement: a photo of a truck's load is read by a vision model, a MuJoCo simulation drives it through seven trip situations, and a planner proves the smallest fix — checked against Brazilian, US and EU rules."
-summary: "Simulate the trip before the truck leaves. Photo → MuJoCo physics in seven situations → the smallest fix that passes, proven by simulating it again. Built in three days for HackBrasil 2026."
+summary: "Simulate the trip before the truck leaves. Photo → MuJoCo physics in seven situations → the smallest fix that passes, proven by simulating it again. Built in three days for Hack Brasil 2026."
 pubDatetime: 2026-11-20T00:42:00-03:00
 modDatetime: 2026-11-22T22:28:00-03:00
 status: "Stopped in November 2026"
@@ -38,10 +38,10 @@ planner finds the smallest change that makes it pass, and proves it by
 simulating again.
 
 > [!NOTE] Where this stands
-> I built it for HackBrasil 2026, in the Logistics & Automation track, in three
+> I built it for Hack Brasil 2026, in the Logistics & Automation track, in three
 > days: 288 commits between 20 and 22 November. Then I concluded it did not
-> make sense to carry the project on, and stopped. The site, the API and the
-> repository are still up, exactly as they were.
+> make sense to carry the project on, and stopped. The site and the repository
+> are still up.
 
 It is about **securement**, not theft: whether the load is tied down correctly,
 under Brazil's CONTRAN Resolution 945/2022 for lashing and 882/2021 for weights
@@ -52,8 +52,9 @@ and dimensions — and, later, the US (49 CFR 393, 23 CFR 658) and EU (Directive
 
 ## Three answers, not two
 
-The first version said pass or fail. That was not enough, because physics and the law
-disagree often enough to matter: a load can hold in every simulated situation
+The first version mixed physics failures and rule failures into one
+pass-or-fail answer. That was not enough, because physics and the law disagree
+often enough to matter: a load can hold in every simulated situation
 and still break a rule. So every result, everywhere in the product, is one of
 three states:
 
@@ -63,14 +64,17 @@ three states:
 | 🟡 **Holds, but out of compliance** | Every situation holds; a rule fails. |
 | 🔴 **Does not arrive intact** | Any physics failure. Never shown when every situation holds. |
 
-The rules are the only thing that changes between countries — the physics is
-identical. The same load of concrete pipes, switched from Brazil to the US to
-the EU, gets three different verdicts without a single new simulation:
+Between countries, the rules change and the physics almost never does. The same
+load of concrete pipes, switched from Brazil to the US to the EU, gets three
+different results — approved, then out of compliance for two different reasons —
+without a single new simulation:
 
 ![One load of four concrete pipes on a three-axle open truck, shown side by side under three rule sets. Brazil, CONTRAN 945/882: Approved, arrives intact and complies. United States, 49 CFR 393: Holds, but out of compliance — unit 1 could roll and needs chocks or a cradle. European Union, Directive 2014/47/EU: Holds, but out of compliance, with a red Dangerous deficiency badge — unit 4 is not held sideways](@/assets/images/securecargo-three-countries.png)
 
 An end-to-end test asserts that switching country makes **zero** requests to the
-simulation endpoints. Re-running only the rules is the guarantee, not a hope.
+simulation endpoints. The one exception is deliberate: an EN 12642 XL
+curtain-sider's curtains count as walls only under EU rules, so moving one of
+those into or out of the EU simulates again.
 
 ## The physics
 
@@ -138,15 +142,16 @@ ROLL_FAIL_DEG = 10.0
 
 The project rule was **new physics needs a source**. Every constant is tagged in
 the notes as primary, official-secondary, secondary or an explicit assumption —
-25 sources in all. Brazil publishes no design accelerations, so the 0.8 / 0.5 /
+about two dozen sources. Brazil publishes no design accelerations, so the 0.8 / 0.5 /
 0.5 g of the European standard EN 12195-1 are borrowed, and labelled as borrowed.
 
-Where EN 12195-1 has a closed-form answer, an automated test compares the
-simulation against it:
+Where there is a closed-form answer — EN 12195-1 for sliding, tipping and
+lashing tension, textbook rigid-body formulas for rolling — an automated test
+compares the simulation against it:
 
 <BarChart
-  title="Simulation vs EN 12195-1 closed-form results"
-  subtitle="Absolute deviation of the simulated threshold from the standard's formula"
+  title="Simulation vs closed-form results"
+  subtitle="Absolute deviation of the simulated threshold from the formula (EN 12195-1; rigid-body formulas for rolling and chocks)"
   categories={["Sliding threshold", "Tipping threshold", "Coil rolling", "Climbing a chock (a)", "Climbing a chock (b)", "Direct-lashing tension"]}
   series={[{ name: "Deviation", values: [0.3, 0.1, 0.5, 1.1, 0.8, 2.7] }]}
   unit="%"
@@ -186,9 +191,10 @@ certificate only ever uses the server's numbers.
 
 "Add more straps" is always an answer and rarely a useful one. The planner tries
 candidates in order of effort — move the units, add straps, an anti-slip mat,
-diagonals, edge protectors — simulates the winner through all seven situations,
-and then tries to make it *smaller*: drop each step in turn, and if the load
-still holds without it, the smaller fix wins.
+diagonals, chains, a cradle or blocking — runs each through the seven
+situations until one passes, and then tries to make it *smaller*: drop each step
+in turn, and if the load still holds without it, the smaller fix wins. Edge
+protectors change no physics, so they are added afterwards, as advice.
 
 ```python file="backend/planner/plan.py"
     # Minimality: drop each step in turn; a candidate that still holds without it wins.
@@ -257,16 +263,16 @@ long as its slowest situation:
   categories={["7-situation battery", "Fix (planner + proof)"]}
   series={[
     { name: "One instance, in sequence", values: [66, 128] },
-    { name: "One instance per situation, cold", values: [15, 15] },
+    { name: "One instance per situation", values: [15, 15] },
   ]}
   unit=" s"
-  note="Before: a battery took 50–66 s and a fix up to 128 s. After: 15 s cold, 6 s warm for a battery. Measured on the live API."
+  note="Before: a battery took 50–66 s and a fix up to 128 s. After: a battery took 15 s cold and 6 s warm, a fix 15 s. Measured on the live API."
 />
 
 Then I measured what it costs, because seven containers instead of one is not
-free: about **US$0.015 per inspection** beyond the plan's included usage, roughly
-2.4× the estimate — a proof runs about 2.2 batteries, which the estimate had not
-counted. The idle baseline is about US$2 a month, mostly health checks.
+free: at most about **US$0.015 per inspection** beyond the plan's included
+usage — 2.4× the estimated memory and 3× the estimated cost, because a proof
+runs about 2.2 batteries, which the estimate had not counted. The idle baseline is about US$2 a month, mostly health checks.
 
 ## Perception was the weak link, and I parked it
 
@@ -306,10 +312,10 @@ the photo reading returned, and the reading could improve later.
 
 - **About 62,000 lines:** 18,290 Python, 24,272 TypeScript, 19,671 TSX, 329 SQL
   across 11 migrations.
-- **1,354 passing tests in the last run:** 479 pytest, 173 Worker (Vitest), 664
-  frontend unit, 38 Playwright end-to-end.
-- **Lighthouse mobile:** 95–100 performance and 100 accessibility on every page
-  measured.
+- **1,354 passing tests in the last recorded full run** (22 November): 479
+  pytest, 173 Worker (Vitest), 664 frontend unit, 38 Playwright end-to-end.
+- **Lighthouse mobile** on 21 November, four main pages: 95–100 performance,
+  100 accessibility.
 - **A rules audit** checked 131 rules across the three jurisdictions: 65 right,
   8 wrong, 21 missing, 16 resting on assumptions, 21 out of scope. The ten most
   important were fixed; the rest are listed.
@@ -318,8 +324,8 @@ the photo reading returned, and the reading could improve later.
 
 The honest version is short: three days in, I concluded it did not make sense to
 carry the project on, and I stopped on 22 November, eight days before the
-deadline. Everything described above still runs on the live site, and the
-repository stays public as it was.
+deadline. The repository stays public; its only later commit, on 8 December,
+changed how the landing page serves its images.
 
 What it would have needed, had it continued:
 
@@ -328,9 +334,10 @@ What it would have needed, had it continued:
 - **Perception**, which was parked: unit counts from photos are not reliable yet.
 - **The physics model's known gaps:** straps over round cargo are anchored at box
   corners; the truck has no suspension, roll or yaw; cargo nets are not modelled
-  because no open source gives their restraint capacity; truck presets are
+  because no open source gives their restraint in a form the simulation could
+  use; truck presets are
   illustrative.
-- **The planner's limits:** it simulates at most five candidates, and some heavy
+- **The planner's limits:** it tries at most five candidates, and some heavy
   or stacked loads end with no proven fix.
 - **Engineering certification** was always out of scope. The certificate says so
   at the bottom: a decision-support tool, not an engineering certification.

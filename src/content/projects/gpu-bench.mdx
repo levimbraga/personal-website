@@ -1,6 +1,6 @@
 ---
 title: "gpu-bench"
-description: "GPU benchmarks for NumPy, CuPy and PyTorch on an RTX 2060 and a Tesla T4, timed with three clocks — including the wrong one, kept as a control — and every number traced to its machine and commit."
+description: "GPU benchmarks for NumPy, CuPy and PyTorch on an RTX 2060 and a Tesla T4, timed with three clocks — including the wrong one, kept as a control — and every headline number traced to its machine and commit."
 summary: "How fast is the same operation on CPU and GPU, timed correctly? Three clocks per call, a correctness check before every timing, and an audit that found a bug in the reference clock itself."
 pubDatetime: 2026-10-23T14:10:00-03:00
 modDatetime: 2026-10-29T16:14:51-03:00
@@ -29,7 +29,8 @@ import BarChart from "@/components/charts/BarChart.astro";
 operation on the CPU and on the GPU, when it is timed correctly?** NumPy on the
 CPU, CuPy and PyTorch on the GPU, four operations, two Turing cards — an RTX 2060
 in my desktop and a Tesla T4 on Google Colab. Every result carries the machine,
-driver, CUDA version, library versions, git commit and seed that produced it.
+driver, CUDA version and library versions that produced it — and, from the third
+run on, the git commit and the seed.
 
 > [!NOTE] Where this stands
 > I stopped after phase 1 of a seven-phase plan. Not because it failed — phase 1
@@ -108,7 +109,7 @@ The chart from the repository shows the same thing across every size. The
 correct clock grows with n³; the wrong one barely moves, because launching a
 kernel costs about the same whatever the kernel is about to do:
 
-![Two log-scale panels, RTX 2060 and Tesla T4: median PyTorch matmul time by matrix size from 256 to 4096. CUDA events rise steeply from about 0.06 ms to 21 and 31 ms; the unsynchronized CPU timer stays flat between 0.02 and 0.2 ms](@/assets/images/gpu-bench-timers.png)
+![Two log-scale panels, RTX 2060 and Tesla T4: median PyTorch matmul time by matrix size from 256 to 4096. CUDA events rise steeply from about 0.06–0.08 ms to 21 and 31 ms; the unsynchronized CPU timer stays between 0.02 and 0.23 ms](@/assets/images/gpu-bench-timers.png)
 
 ## What the right clock reports
 
@@ -144,23 +145,27 @@ threads on Colab — because the two CPUs are very different chips.
 A few things in there I did not expect, all written down in the run notes:
 
 - **The RTX 2060 measured 6.59 TFLOP/s**, above the 6.45 TFLOP/s its rated
-  boost clock allows (1,920 cores × 1.68 GHz × 2). The card ran above its rated
-  clock, so the "peak" on the spec sheet is not a ceiling.
+  boost clock allows (1,920 cores × 1.68 GHz × 2). That implies the card ran
+  above its rated clock — the clock itself was not measured — so the "peak" on
+  the spec sheet is not a ceiling.
 - **The T4 lost to the 2060 on matmul despite having more cores** (2,560 vs
-  1,920). It is capped at 70 W against the 2060's 160 W, and holds its clock low
-  under sustained load. I had predicted this one, and 4–6 TFLOP/s; it landed at
-  4.4.
-- **On small inputs the CPU wins.** SAXPY on 2¹⁶ elements is 768 KB — it fits in
-  the CPU's cache, and the GPU spends most of its time launching. NumPy took
-  0.023 ms; on the RTX 2060, CuPy took 0.063 and PyTorch 0.109.
-- **Host-to-device copies topped out at 3.7–6.1 GB/s**, far below PCIe. These
-  were copies from ordinary pageable memory; pinned memory was never measured.
+  1,920). It is capped at 70 W against the 2060's 160 W, which should hold its
+  clock low under sustained load (not measured). I had predicted 4–6 TFLOP/s;
+  the first T4 session landed at 3.9, the second at 4.4.
+- **On small inputs the desktop CPU wins.** SAXPY on 2¹⁶ elements is 768 KB — it
+  fits in the CPU's cache, and the GPU spends most of its time launching. NumPy
+  took 0.023 ms; on the RTX 2060, CuPy took 0.063 and PyTorch 0.109. On the T4,
+  with a smaller fixed cost per call, it was a tie.
+- **Host-to-device copies reached only 3.7–6.1 GB/s** at 2²⁴ elements, still
+  unexplained. These were copies from ordinary pageable memory; pinned memory
+  was never measured.
 
 ## Expectations first, then the run
 
 The rule that shaped the whole repository: **every run gets its expectation
 written down before it starts**, in `docs/phase-1-notes.md`, and old entries are
-never edited. Corrections go in their own section. It is the cheapest protection
+not rewritten: corrections go in their own section (which also owns up to two
+early edits). It is the cheapest protection
 I know against reading a result and deciding afterwards that it was obvious.
 
 Some predictions held — matmul 4096 landed at 38× NumPy, inside the 30–60× I
@@ -172,8 +177,9 @@ call), which I flagged and never measured.
 
 The notes also caught a warm-up problem before the first real run. With 2
 warm-up calls, CUDA events read **27% slower** than the synchronized timer on a
-1024 matmul — the GPU was still raising its clock. With 20 calls, the gap fell
-to 2%. Twenty became the default, and a deeper version of the problem stayed
+1024 matmul — most likely because the GPU was still raising its clock. With 20
+calls, the gap fell to 2%. That check was never saved as a CSV, so those two
+numbers live only in the notes. Twenty became the default, and a deeper version of the problem stayed
 open: the GPU needs *time*, not a number of calls, to come back up after seconds
 of CPU-only work.
 
@@ -187,7 +193,7 @@ was in the clock I trusted most.
 created a fresh pair of events per timed call — so the end event was *created*
 inside the timed region, and whenever the GPU finished before that, the creation
 time was counted as GPU time. The fix creates one pair in the constructor and
-reuses it:
+reuses it (the `try` around it came later, from a second review):
 
 ```python file="bench/backends.py"
         # PyTorch creates a CUDA event lazily, on its first record(). Created
@@ -226,8 +232,8 @@ a large share of the total, the difference was not subtle:
 
 The same review led to computing the float64 reference once per size, before
 any backend runs — it used to run between the first call and the timing, leaving
-the GPU idle and cooling. And a second audit, run as a mutation test, listed the
-behaviours no test would have caught breaking; five tests were added for them.
+the GPU idle. A later mutation run showed behaviours no test would have caught
+breaking, and five tests were added for them.
 
 ## Noise, and the run I discarded
 
@@ -244,7 +250,7 @@ That shows up in the relative standard deviation of every row:
   note="Runs 1 and 2 are before the audit fix; 4 and 5 are the headline runs."
 />
 
-**Run 3 is in the repository, labelled as discarded, not deleted.** VS Code,
+**Run 3 is kept in `results/` and marked discarded in the notes, not deleted.** VS Code,
 Spotify and Firefox were open; 51 of its 135 rows had an RSD above 50%, and the
 control failed. Deleting it would have made the results folder look cleaner and
 the record less honest. The headline numbers come from Run 5, taken with the
@@ -267,11 +273,12 @@ flowchart TD
     OPS --> REF["float64 reference<br/>once per op and size"]
     REF --> H["harness.measure()"]
     B["backends.py<br/>NumPy · CuPy · PyTorch"] --> H
-    H --> CHECK{"correct?"}
-    CHECK -->|no| EXIT(["exit 1"])
-    CHECK -->|yes| CLOCKS["each clock:<br/>20 warm-up + 30 timed"]
+    H --> CHECK["correctness check<br/>result recorded"]
+    CHECK --> CLOCKS["each clock:<br/>20 warm-up + 30 timed"]
     CLOCKS --> CSV[("results/*.csv<br/>stamp on every row")]
     STAMP --> CSV
+    CSV --> FAIL{"any result<br/>incorrect?"}
+    FAIL -->|yes| EXIT(["exit 1"])
     CSV --> TABLE["table → Markdown"]
     CSV --> PLOT["plot → PNG"]
     COLAB["Colab VM<br/>colab_run.py"] -.->|prints CSV| CSV
@@ -280,15 +287,15 @@ flowchart TD
 The decisions worth naming:
 
 - **Correctness before speed.** Every (operation, library, size) result is
-  checked against a float64 reference before it is timed, and a failed check
-  makes the run exit 1. A fast wrong answer is not a result. All 675 rows across
+  checked against a float64 reference before it is timed. A failed check is
+  recorded in the CSV like any other result, and then makes the run exit 1. A fast wrong answer is not a result. All 675 rows across
   the five runs passed; the largest relative error was 4.4 × 10⁻⁶.
 - **The environment stamp fails open.** Each field has one probe —
   `nvidia-smi`, `nvcc`, `/proc/cpuinfo`, `/etc/os-release`, `git rev-parse` —
   and any probe that fails becomes the text `not recorded: <reason>` instead of
   an exception. A benchmark must never die because of its own label.
 - **Library versions come from package metadata, not imports.** Importing
-  PyTorch takes seconds and initialises CUDA; reading its version should not.
+  PyTorch loads CUDA; reading its version should not.
 - **Median, with the RSD beside it.** One slow repetition moves the mean and
   barely touches the median; the RSD says how much to trust either.
 - **WSL2, with the driver only on Windows.** Inside WSL only
@@ -342,11 +349,11 @@ The roadmap had seven phases. Two are done.
 | 5 | Can anyone rerun this the same way? (Docker, CI) | Not started |
 | 6 | What did all of it show? | Not started |
 
-Phase 4 is the one I regret most — writing a matmul kernel by hand and watching
-how far it falls short of cuBLAS was the part I started the project for. The
-`kernels/` folder holds a `.gitkeep` and nothing else.
+Phase 4 — a hand-written CUDA C matmul against cuBLAS — was in the plan from
+the first README. The `kernels/` folder holds a `.gitkeep` and nothing else.
 
-Inside phase 1, the open items are listed in the README rather than hidden:
+Inside phase 1, the open items are written down rather than hidden, in the
+README and the phase 1 write-up:
 warm-up is a count of calls rather than a duration; the matmul tolerance
 (10⁻³) is loose enough that a reduced-precision matmul could pass; there is one
 counted run per machine; pinned memory was never measured; and a few results —
