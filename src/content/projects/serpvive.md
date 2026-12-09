@@ -24,6 +24,7 @@ tags:
   - architecture
   - measurement
   - build-log
+ogImage: "@/assets/images/og/serpvive.png"
 cover:
   kind: image
   src: "@/assets/images/covers/serpvive.png"

@@ -1,12 +1,12 @@
 ---
 import type { CollectionEntry } from "astro:content";
-import { Image } from "astro:assets";
 import { getProjectUrl } from "@/utils/getProjectPaths";
 import { toTransitionName } from "@/utils/toTransitionName";
 import { useTranslations } from "@/i18n";
 import IconArrowRight from "@/assets/icons/IconArrowRight.svg";
 import IconWorld from "@/assets/icons/IconWorld.svg";
 import IconGitHub from "@/assets/icons/socials/github.svg";
+import ProjectCover from "./ProjectCover.astro";
 
 /**
  * One project on the /projects/ index: its picture or clip on one side, and
@@ -16,9 +16,12 @@ import IconGitHub from "@/assets/icons/socials/github.svg";
  * This is the index's own card. The home page and the tag pages still list
  * projects with ProjectCard, next to posts, where every entry must look alike.
  */
-type Props = CollectionEntry<"projects">;
+type Props = CollectionEntry<"projects"> & {
+  /** `h3` where the card sits under a section heading, as on the home page. */
+  heading?: "h2" | "h3";
+};
 
-const { id, data } = Astro.props;
+const { id, data, heading: Heading = "h2" } = Astro.props;
 const { title, description, summary, status, repo, url, tech, cover } = data;
 const blurb = summary ?? description;
 const href = getProjectUrl(id, Astro.currentLocale);
@@ -47,33 +50,7 @@ const pill = [
             : "bg-muted",
         ]}
       >
-        {cover.kind === "image" ? (
-          <Image
-            src={cover.src}
-            alt={cover.alt}
-            widths={[400, 640, 800]}
-            sizes="(min-width: 640px) 360px, 100vw"
-            class="h-full w-full object-cover object-top"
-          />
-        ) : (
-          <video
-            data-cover-video
-            autoplay
-            muted
-            loop
-            playsinline
-            preload="metadata"
-            poster={`${cover.src}.webp`}
-            aria-label={cover.alt}
-            class:list={[
-              "h-full w-full",
-              cover.fit === "contain" ? "object-contain" : "object-cover",
-            ]}
-          >
-            <source src={`${cover.src}.webm`} type="video/webm" />
-            <source src={`${cover.src}.mp4`} type="video/mp4" />
-          </video>
-        )}
+        <ProjectCover {cover} sizes="(min-width: 640px) 360px, 100vw" />
       </a>
     )
   }
@@ -87,7 +64,7 @@ const pill = [
         "focus-visible:no-underline focus-visible:underline-offset-0",
       ]}
     >
-      <h2 transition:name={toTransitionName(id)}>{title}</h2>
+      <Heading transition:name={toTransitionName(id)}>{title}</Heading>
     </a>
     {status && <p class="text-muted-foreground mt-0.5 text-sm">{status}</p>}
     <p class="mt-2">{blurb}</p>
@@ -130,35 +107,3 @@ const pill = [
     </div>
   </div>
 </li>
-
-<script>
-  /**
-   * Clips play only while on screen, and never by themselves for a visitor who
-   * asked for less motion (the poster stays). Without JavaScript the browser's
-   * own autoplay applies.
-   */
-  function wire() {
-    const videos = document.querySelectorAll<HTMLVideoElement>(
-      "video[data-cover-video]"
-    );
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      videos.forEach(video => {
-        video.removeAttribute("autoplay");
-        video.pause();
-      });
-      return;
-    }
-    const observer = new IntersectionObserver(
-      entries => {
-        for (const entry of entries) {
-          const video = entry.target as HTMLVideoElement;
-          if (entry.isIntersecting) void video.play().catch(() => {});
-          else video.pause();
-        }
-      },
-      { threshold: 0.25 }
-    );
-    videos.forEach(video => observer.observe(video));
-  }
-  document.addEventListener("astro:page-load", wire);
-</script>

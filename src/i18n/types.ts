@@ -41,6 +41,8 @@ export interface UIStrings {
     socialLinks: string;
     featured: string;
     recent: string;
+    /** The home page's list of blog posts, newest first. */
+    recentPosts: string;
     allPosts: string;
     allProjects: string;
   };

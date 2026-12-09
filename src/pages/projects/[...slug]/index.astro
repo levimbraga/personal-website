@@ -10,6 +10,7 @@ import BackButton from "@/components/BackButton.astro";
 import BackToTopButton from "@/components/BackToTopButton.astro";
 import AdjacentNav from "@/components/AdjacentNav.astro";
 import ArticleEnhancements from "@/components/ArticleEnhancements.astro";
+import ProjectCover from "@/components/ProjectCover.astro";
 import { getProjectSlug, getProjectUrl } from "@/utils/getProjectPaths";
 import { slugifyStr } from "@/utils/slugify";
 import { getSortedProjects } from "@/utils/getSortedProjects";
@@ -77,6 +78,7 @@ const {
   modDatetime,
   ogImage: initOgImage,
   canonicalURL,
+  cover,
 } = project.data;
 
 const { Content } = await render(project);
@@ -157,6 +159,25 @@ const stack = [status, ...tech].filter(Boolean);
         ))
       }
     </div>
+
+    {
+      cover && (
+        <div
+          class:list={[
+            "border-border mt-6 aspect-[16/10] overflow-hidden rounded-md border",
+            cover.kind === "video" && cover.fit === "contain"
+              ? "bg-black"
+              : "bg-muted",
+          ]}
+        >
+          <ProjectCover
+            {cover}
+            sizes="(min-width: 768px) 736px, 100vw"
+            priority
+          />
+        </div>
+      )
+    }
 
     <article
       id="article"

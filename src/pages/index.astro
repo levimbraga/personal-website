@@ -6,9 +6,10 @@ import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
 import Footer from "@/components/Footer.astro";
 import EntryCard from "@/components/EntryCard.astro";
+import ProjectShowcase from "@/components/ProjectShowcase.astro";
 import LinkButton from "@/components/LinkButton.astro";
 import { getSortedEntries } from "@/utils/getSortedEntries";
-import { getAssetPath } from "@/utils/withBase";
+import { getSortedPosts } from "@/utils/getSortedPosts";
 import { useTranslations } from "@/i18n";
 import config from "@/config";
 
@@ -29,12 +30,15 @@ const t = useTranslations(locale);
 const posts = await getCollection("posts");
 const projects = await getCollection("projects");
 const entries = getSortedEntries(posts, projects);
+// Featured: the entries marked `featured`, projects shown with their cover.
+// Below it, only blog posts: what I wrote, newest first. Projects have their
+// own index, so a mixed "Recent" list would show them twice.
 const featuredEntries = entries.filter(({ data }) => data.featured);
-const recentEntries = entries.filter(({ data }) => !data.featured);
+const recentPosts = getSortedPosts(posts).slice(0, postsConfig.perIndex);
 
 // Derived from the merged list, not from the raw collections: a blog holding
 // nothing but drafts must not put an "All Posts" link under the section.
-const hasPosts = entries.some(entry => entry.collection === "posts");
+const hasPosts = recentPosts.length > 0;
 const hasProjects = entries.some(entry => entry.collection === "projects");
 const homePath = getRelativeLocaleUrl(locale, "");
 
@@ -42,11 +46,6 @@ const homePath = getRelativeLocaleUrl(locale, "");
 // the five links in the intro cannot drift apart.
 const inlineLink =
   "hover:text-accent underline decoration-dashed underline-offset-4";
-
-// getRelativeLocaleUrl appends a trailing slash, which turns rss.xml into the
-// non-existent /rss.xml/. getAssetPath is the helper for files: it applies the
-// base path without forcing a trailing slash.
-const rssUrl = getAssetPath("rss.xml");
 
 /**
  * Person structured data.
@@ -87,14 +86,6 @@ const personStructuredData = {
     data-home-path={homePath}
     class="app-layout my-1"
   >
-    {
-      /*
-      The bottom border only earns its place when there is a Recent section
-      below it. With nothing published the sign-off's own top border sits
-      directly underneath, and the two render as a double rule. The theme
-      already gates the featured section's border the same way.
-    */
-    }
     <section
       id="hero"
       class:list={[
@@ -102,59 +93,64 @@ const personStructuredData = {
         { "border-b": entries.length > 0 },
       ]}
     >
-      <h1 class="my-4 inline-block text-4xl font-bold sm:my-8 sm:text-5xl">
-        Levi Maia Braga
+      <h1 class="my-4 inline-block text-5xl font-bold sm:my-8 sm:text-6xl">
+        Hello there!
       </h1>
       <p>
-        I’m a computer science student in São Paulo, Brazil. I build developer
-        tools, and right now I’m building <a
-          href="https://ormaos.com"
-          target="_blank"
-          rel="noopener noreferrer"
+        I'm a computer science student in São Paulo, Brazil. I'm drawn to AI:
+        machine learning, computer vision, and physical AI, where intelligence
+        moves from bits to atoms. I think the most interesting problems of the
+        next decade sit where AI meets the physical world, and that's where I
+        want to work.
+      </p>
+
+      <p class="mt-4">
+        Right now I'm building a computer vision system that understands
+        jiu-jitsu matches.
+      </p>
+
+      <p class="mt-4">
+        Jiu-jitsu is my hobby, and I've always been curious about what a
+        computer could actually see in a match. It turns out to be a hard
+        problem: two bodies tangled on the ground, constantly changing position,
+        is one of the hardest kinds of human movement to read from video. That's
+        exactly what makes it interesting to me.
+      </p>
+
+      <p class="mt-4">
+        The plan is to build it in stages, each one working on its own. First,
+        recognizing the position frame by frame (guard, mount, back control, and
+        so on). Then following the scoring rules and turning a whole match into
+        a timeline of what happened. After that, finding patterns across
+        matches. I'm starting from published research on jiu-jitsu position
+        detection and going as deep as I can.
+      </p>
+
+      <p class="mt-4">
+        I'm doing it because I'm curious, because I want to learn computer
+        vision and machine learning by building something real, and because I
+        want to test myself on a big, hard project. I'm documenting it from the
+        first frame: what I tried, what failed, and what I measured.
+      </p>
+
+      <p class="mt-4">
+        Before this, I built <a
+          href={getRelativeLocaleUrl(locale, "projects/ormaos")}
           class={inlineLink}>Ormaos</a
-        >: a tool for understanding what happened inside a Python execution. It
-        records what a program did when it ran (the calls, the exceptions,
-        including the ones that were swallowed, and the path the code took) and
-        hands it to you and to your coding agent. It runs locally and it’s open
-        source.
+        >, an open-source tool that records what happened inside a Python
+        execution and hands it to you and your coding agent. It's paused for now
+        while I focus on this. I'm also building a free sales system for the
+        charity bazaar of a nonprofit in my city.
       </p>
 
       <p class="mt-4">
-        I love the layer under the code. I want to know what really happens
-        when a program runs: how Python executes a line, what the operating
-        system does underneath, where the time goes, and what a GPU is actually
-        doing. My favorite kind of software takes something messy and
-        complicated and gives it back to you clear enough to act on.
+        I learn by building. I study with the open courses of MIT, Berkeley and
+        Stanford, doing the problem sets instead of only watching. When I build
+        something, I measure it and write down what I got wrong.
       </p>
 
       <p class="mt-4">
-        I’m just as drawn to AI: machine learning, reinforcement learning, the
-        data that models learn from, and physical AI, where intelligence moves
-        from bits to atoms. I think the most interesting problems of the next
-        decade sit where systems and AI meet, and that’s where I want to work.
-      </p>
-
-      <p class="mt-4">
-        I learn by building. I’m going through computer science from the ground
-        up with the open courses of MIT, Berkeley and Stanford, doing the
-        problem sets and the labs instead of only watching, and I practice data
-        structures and algorithms every day. When I build something, I measure
-        it, and I write down what I got wrong.
-      </p>
-
-      <p class="mt-4">
-        This site is where that goes: what I build, what I measure, and what I
-        had to fix.
-      </p>
-
-      <p class="mt-4">
-        Feel free to check out my <a
-          href={getRelativeLocaleUrl(locale, "projects")}
-          class={inlineLink}>projects</a
-        > and my <a
-          href={getRelativeLocaleUrl(locale, "posts")}
-          class={inlineLink}>blog posts</a
-        >. There’s an <a href={rssUrl} class={inlineLink}>RSS feed</a> too!
+        Here you'll find what I'm building and what I'm learning from it.
       </p>
     </section>
 
@@ -163,28 +159,34 @@ const personStructuredData = {
         <section
           id="featured"
           class:list={[
-            "pt-12 pb-6",
-            { "border-border border-b": recentEntries.length > 0 },
+            "pt-12 pb-2",
+            { "border-border border-b": recentPosts.length > 0 },
           ]}
         >
           <h2 class="text-2xl font-semibold tracking-wide">
             {t.home.featured}
           </h2>
           <ul>
-            {featuredEntries.map(entry => (
-              <EntryCard {entry} variant="h3" />
-            ))}
+            {featuredEntries.map(entry =>
+              entry.collection === "projects" ? (
+                <ProjectShowcase {...entry} heading="h3" />
+              ) : (
+                <EntryCard {entry} variant="h3" />
+              )
+            )}
           </ul>
         </section>
       )
     }
 
     {
-      recentEntries.length > 0 && (
-        <section id="recent" class="pt-12 pb-6">
-          <h2 class="text-2xl font-semibold tracking-wide">{t.home.recent}</h2>
+      recentPosts.length > 0 && (
+        <section id="recent-posts" class="pt-12 pb-6">
+          <h2 class="text-2xl font-semibold tracking-wide">
+            {t.home.recentPosts}
+          </h2>
           <ul>
-            {recentEntries.slice(0, postsConfig.perIndex).map(entry => (
+            {recentPosts.map(entry => (
               <EntryCard {entry} variant="h3" />
             ))}
           </ul>
@@ -194,10 +196,9 @@ const personStructuredData = {
 
     {
       /*
-      One link per collection, because the list above spans both and a single
-      "All Posts" under it would promise an index that does not contain half of
-      what the reader just saw. Each is gated on its own collection having
-      anything in it, so an empty one leaves no dead link behind.
+      One link per collection: the featured projects above and the posts. Each
+      is gated on its own collection having anything in it, so an empty one
+      leaves no dead link behind.
     */
     }
     {

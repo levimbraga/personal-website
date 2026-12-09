@@ -27,6 +27,6 @@ Feel free to reach out on any of these about anything, or connect with me on
 
 <!--email_off-->
 
-- **Email** — [levi@ormaos.com](mailto:levi@ormaos.com)
+- **Email** — [levi@levimbraga.dev](mailto:levi@levimbraga.dev)
 
 <!--/email_off-->

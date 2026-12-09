@@ -47,6 +47,7 @@ export default {
     // A bare "Recent" also avoids a category noun that would be vague
     // ("work", "updates") or an enumeration ("Writing & projects").
     recent: "Recent",
+    recentPosts: "Latest posts",
     allPosts: "All Posts",
     allProjects: "All Projects",
   },

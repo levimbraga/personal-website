@@ -1,0 +1,82 @@
+---
+import type { CollectionEntry } from "astro:content";
+import { Image } from "astro:assets";
+
+/**
+ * A project's cover: an optimised image, or a short muted looping clip with a
+ * poster. It fills its box (the caller sets the box's size and aspect), except
+ * a video marked `fit: contain`, which keeps its whole frame.
+ *
+ * Clips play only while on screen, and never by themselves for a visitor who
+ * asked for less motion (the poster stays). Without JavaScript the browser's
+ * own autoplay applies.
+ */
+type Props = {
+  cover: NonNullable<CollectionEntry<"projects">["data"]["cover"]>;
+  /** `sizes` of the image, for the width it is shown at. */
+  sizes: string;
+  /** Load the image first: the cover is the largest thing above the fold. */
+  priority?: boolean;
+};
+
+const { cover, sizes, priority = false } = Astro.props;
+---
+
+{
+  cover.kind === "image" ? (
+    <Image
+      src={cover.src}
+      alt={cover.alt}
+      widths={[400, 640, 800, 1200]}
+      {sizes}
+      loading={priority ? "eager" : "lazy"}
+      fetchpriority={priority ? "high" : "auto"}
+      class="h-full w-full object-cover object-top"
+    />
+  ) : (
+    <video
+      data-cover-video
+      autoplay
+      muted
+      loop
+      playsinline
+      preload="metadata"
+      poster={`${cover.src}.webp`}
+      aria-label={cover.alt}
+      class:list={[
+        "h-full w-full",
+        cover.fit === "contain" ? "object-contain" : "object-cover",
+      ]}
+    >
+      <source src={`${cover.src}.webm`} type="video/webm" />
+      <source src={`${cover.src}.mp4`} type="video/mp4" />
+    </video>
+  )
+}
+
+<script>
+  function wire() {
+    const videos = document.querySelectorAll<HTMLVideoElement>(
+      "video[data-cover-video]"
+    );
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      videos.forEach(video => {
+        video.removeAttribute("autoplay");
+        video.pause();
+      });
+      return;
+    }
+    const observer = new IntersectionObserver(
+      entries => {
+        for (const entry of entries) {
+          const video = entry.target as HTMLVideoElement;
+          if (entry.isIntersecting) void video.play().catch(() => {});
+          else video.pause();
+        }
+      },
+      { threshold: 0.25 }
+    );
+    videos.forEach(video => observer.observe(video));
+  }
+  document.addEventListener("astro:page-load", wire);
+</script>
