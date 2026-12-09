@@ -372,6 +372,40 @@ that, use MDX and `ResponsiveTable`.
 
 ---
 
+## Charts
+
+✅ **Verified** — `src/components/charts/BarChart.astro`, MDX only.
+
+```mdx
+import BarChart from "@/components/charts/BarChart.astro";
+
+<BarChart
+  title="matmul 4096, throughput by library"
+  subtitle="TFLOP/s, median of 30 repetitions"
+  categories={["NumPy", "CuPy", "PyTorch"]}
+  series={[
+    { name: "RTX 2060", values: [0.173, 6.593, 6.539] },
+    { name: "Tesla T4", values: [0.116, 4.48, 4.409] },
+  ]}
+  unit=""
+  decimals={2}
+  note="Source, n and caveats go here."
+/>
+```
+
+Horizontal bars, drawn as SVG at build time: no chart library, nothing to load,
+and the values are in the HTML as text. Colours follow the theme toggle. Every
+value is printed at its bar's tip and again in a "Show the numbers" table, so
+the hover tooltip is a convenience, never the only way to read a number. Up to
+three series (the palette is validated for three); `max` fixes the axis, `unit`
+is appended to every value. Below ~500px the chart scrolls sideways instead of
+shrinking its labels. Used on the gpu-bench, Ormaos and SecureCargo pages.
+
+Mermaid `flowchart LR` with more than four or five nodes renders unreadably
+small in this column; prefer `flowchart TD`.
+
+---
+
 ## Footnotes
 
 ✅ **Verified** — including the back-reference arrow.

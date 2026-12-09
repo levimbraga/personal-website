@@ -1,0 +1,441 @@
+---
+/**
+ * A horizontal bar chart, drawn as SVG at build time.
+ *
+ * No chart library and no client-side rendering: the bars are in the HTML, so
+ * the chart costs nothing to load, survives without JavaScript, and is read by
+ * a crawler as text. The only script is the hover tooltip, and it enhances
+ * rather than gates — every value is printed at its bar's tip and again in the
+ * table under the chart.
+ *
+ * Colours follow the site's theme toggle through CSS custom properties. The
+ * three series slots are the first three of a validated categorical palette
+ * (adjacent CVD ΔE ≥ 12.6 on both surfaces); in light mode two of them sit
+ * under 3:1 against the page, which is why the values are always labelled.
+ *
+ * Usage, from an .mdx file:
+ *
+ *   <BarChart
+ *     title="Wall time per task"
+ *     unit="s"
+ *     categories={["Task A", "Task B"]}
+ *     series={[{ name: "Before", values: [12, 30] }, { name: "After", values: [4, 9] }]}
+ *   />
+ */
+type Series = { name: string; values: (number | null)[] };
+
+type Props = {
+  title: string;
+  subtitle?: string;
+  categories: string[];
+  series: Series[];
+  /** Appended to every value, e.g. "ms", "%", " GB/s". */
+  unit?: string;
+  /** Decimal places for printed values. */
+  decimals?: number;
+  /** Fixed axis maximum; defaults to the data maximum rounded up. */
+  max?: number;
+  /** Short note under the chart: source, n, caveats. */
+  note?: string;
+};
+
+const {
+  title,
+  subtitle,
+  categories,
+  series,
+  unit = "",
+  decimals = 0,
+  max,
+  note,
+} = Astro.props;
+
+const fmt = (v: number) =>
+  v.toLocaleString("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }) + unit;
+
+const allValues = series.flatMap(s =>
+  s.values.filter((v): v is number => v !== null)
+);
+const dataMax = Math.max(...allValues, 0);
+
+// Clean ticks: a step of 1, 2 or 5 times a power of ten, about four steps
+// across, and an axis that ends on the first tick past the data.
+function niceStep(range: number): number {
+  if (range <= 0) return 1;
+  const raw = range / 4;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  for (const m of [1, 2, 5, 10]) {
+    if (m * pow >= raw) return m * pow;
+  }
+  return 10 * pow;
+}
+const step = niceStep(max ?? dataMax);
+const axisMax = max ?? Math.max(step, Math.ceil(dataMax / step) * step);
+const ticks: number[] = [];
+for (let t = 0; t <= axisMax + step / 2; t += step) ticks.push(t);
+const tickDecimals = Math.max(0, -Math.floor(Math.log10(step)));
+const fmtTick = (v: number) =>
+  v.toLocaleString("en-US", {
+    minimumFractionDigits: tickDecimals,
+    maximumFractionDigits: tickDecimals,
+  }) + unit;
+
+// Geometry, in SVG user units. The viewBox scales with the container.
+const width = 640;
+// The site font is monospace, so a label's width is its length times a fixed
+// advance (about 0.6em at 12.5px). Long labels get room instead of a clip.
+const labelW = Math.min(
+  300,
+  Math.max(...categories.map(c => c.length)) * 8 + 16
+);
+const valueRoom = 92;
+const plotW = width - labelW - valueRoom;
+const barH = series.length > 1 ? 16 : 22;
+const barGap = 2; // the surface gap between touching bars
+const groupPad = 14;
+const groupH = series.length * barH + (series.length - 1) * barGap;
+const top = 8;
+const plotH = categories.length * (groupH + groupPad) - groupPad;
+const axisY = top + plotH + 8;
+const height = axisY + 22;
+
+const x = (v: number) => (v / axisMax) * plotW;
+
+/** Bar with a 4px rounded data end and a square baseline. */
+function barPath(x0: number, y0: number, w: number, h: number): string {
+  const r = Math.min(4, w, h / 2);
+  if (w <= 0) return "";
+  return [
+    `M${x0},${y0}`,
+    `H${x0 + w - r}`,
+    `Q${x0 + w},${y0} ${x0 + w},${y0 + r}`,
+    `V${y0 + h - r}`,
+    `Q${x0 + w},${y0 + h} ${x0 + w - r},${y0 + h}`,
+    `H${x0}`,
+    "Z",
+  ].join(" ");
+}
+---
+
+<figure class="viz-root not-prose my-8">
+  <figcaption class="mb-3">
+    <span class="viz-title block font-semibold">{title}</span>
+    {subtitle && <span class="viz-sub block text-sm">{subtitle}</span>}
+  </figcaption>
+
+  {
+    series.length > 1 && (
+      <ul class="viz-legend mb-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        {series.map((s, i) => (
+          <li class="flex items-center gap-2">
+            <span class={`viz-swatch viz-s${i + 1}`} aria-hidden="true" />
+            {s.name}
+          </li>
+        ))}
+      </ul>
+    )
+  }
+
+  <!-- Below ~500px the chart keeps its size and scrolls sideways, rather
+       than shrinking its labels past legibility. -->
+  <div class="viz-scroll">
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label={`${title}. Values are listed in the table below.`}
+      class="block h-auto w-full overflow-visible"
+    >
+      {
+        ticks.map(t => (
+          <g>
+            <line
+              class="viz-grid"
+              x1={labelW + x(t)}
+              x2={labelW + x(t)}
+              y1={top - 4}
+              y2={axisY - 4}
+            />
+            <text
+              class="viz-tick"
+              x={labelW + x(t)}
+              y={axisY + 12}
+              text-anchor="middle"
+            >
+              {fmtTick(t)}
+            </text>
+          </g>
+        ))
+      }
+
+      {
+        categories.map((cat, ci) => {
+          const gy = top + ci * (groupH + groupPad);
+          return (
+            <g>
+              <text
+                class="viz-label"
+                x={labelW - 10}
+                y={gy + groupH / 2}
+                text-anchor="end"
+                dominant-baseline="middle"
+              >
+                {cat}
+              </text>
+              {series.map((s, si) => {
+                const v = s.values[ci];
+                const by = gy + si * (barH + barGap);
+                if (v === null || v === undefined) {
+                  return (
+                    <text
+                      class="viz-value"
+                      x={labelW + 6}
+                      y={by + barH / 2}
+                      dominant-baseline="middle"
+                    >
+                      n/a
+                    </text>
+                  );
+                }
+                const w = Math.max(x(v), v > 0 ? 2 : 0);
+                return (
+                  <g
+                    class="viz-hit"
+                    tabindex="0"
+                    data-tip-value={fmt(v)}
+                    data-tip-label={
+                      series.length > 1 ? `${s.name} · ${cat}` : cat
+                    }
+                  >
+                    <rect
+                      x={labelW}
+                      y={by - 1}
+                      width={plotW + valueRoom}
+                      height={barH + 2}
+                      fill="transparent"
+                    />
+                    <path
+                      class={`viz-bar viz-s${si + 1}`}
+                      d={barPath(labelW, by, w, barH)}
+                    />
+                    <text
+                      class="viz-value"
+                      x={labelW + w + 6}
+                      y={by + barH / 2}
+                      dominant-baseline="middle"
+                    >
+                      {fmt(v)}
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
+          );
+        })
+      }
+      <line class="viz-axis" x1={labelW} x2={labelW} y1={top - 4} y2={axisY - 4}
+      ></line>
+    </svg>
+  </div>
+
+  <div class="viz-tooltip" role="status" aria-live="polite" hidden>
+    <strong class="viz-tooltip-value block"></strong>
+    <span class="viz-tooltip-label block"></span>
+  </div>
+
+  {note && <p class="viz-note mt-2 text-sm">{note}</p>}
+
+  <details class="viz-table mt-2 text-sm">
+    <summary>Show the numbers</summary>
+    <div class="overflow-x-auto">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col"></th>
+            {series.map(s => <th scope="col">{s.name}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {
+            categories.map((cat, ci) => (
+              <tr>
+                <th scope="row">{cat}</th>
+                {series.map(s => (
+                  <td>
+                    {s.values[ci] === null || s.values[ci] === undefined
+                      ? "n/a"
+                      : fmt(s.values[ci] as number)}
+                  </td>
+                ))}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </details>
+</figure>
+
+<style>
+  .viz-root {
+    position: relative;
+    --viz-ink: var(--foreground);
+    --viz-ink-2: var(--muted-foreground);
+    --viz-grid: #e7e7e7;
+    --viz-s1: #257de0;
+    --viz-s2: #f47230;
+    --viz-s3: #00b894;
+  }
+  :global([data-theme="dark"]) .viz-root {
+    --viz-grid: #343f60;
+    --viz-s1: #338ced;
+    --viz-s2: #e76624;
+    --viz-s3: #00a888;
+  }
+  .viz-scroll {
+    overflow-x: auto;
+  }
+  .viz-scroll svg {
+    min-width: 500px;
+  }
+  .viz-title {
+    color: var(--viz-ink);
+  }
+  .viz-sub,
+  .viz-note,
+  .viz-legend,
+  .viz-table summary {
+    color: var(--viz-ink-2);
+  }
+  .viz-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+  }
+  .viz-swatch.viz-s1,
+  .viz-bar.viz-s1 {
+    background: var(--viz-s1);
+    fill: var(--viz-s1);
+  }
+  .viz-swatch.viz-s2,
+  .viz-bar.viz-s2 {
+    background: var(--viz-s2);
+    fill: var(--viz-s2);
+  }
+  .viz-swatch.viz-s3,
+  .viz-bar.viz-s3 {
+    background: var(--viz-s3);
+    fill: var(--viz-s3);
+  }
+  .viz-grid {
+    stroke: var(--viz-grid);
+    stroke-width: 1;
+  }
+  .viz-axis {
+    stroke: var(--viz-ink-2);
+    stroke-width: 1;
+  }
+  .viz-tick {
+    fill: var(--viz-ink-2);
+    font-size: 12px;
+  }
+  .viz-label {
+    fill: var(--viz-ink);
+    font-size: 13px;
+  }
+  .viz-value {
+    fill: var(--viz-ink);
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .viz-hit {
+    cursor: default;
+    outline: none;
+  }
+  .viz-hit .viz-bar {
+    transition: opacity 120ms ease;
+  }
+  .viz-hit:hover .viz-bar,
+  .viz-hit:focus-visible .viz-bar {
+    opacity: 0.78;
+  }
+  .viz-tooltip {
+    position: absolute;
+    pointer-events: none;
+    z-index: 10;
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--viz-ink);
+    font-size: 12.5px;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+    white-space: nowrap;
+  }
+  .viz-tooltip-label {
+    color: var(--viz-ink-2);
+  }
+  .viz-table summary {
+    cursor: pointer;
+  }
+  .viz-table table {
+    margin-top: 0.5rem;
+    border-collapse: collapse;
+  }
+  .viz-table th,
+  .viz-table td {
+    padding: 2px 12px 2px 0;
+    text-align: left;
+  }
+  .viz-table td {
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+
+<script>
+  // One tooltip per chart, positioned over the hovered or focused bar.
+  // Labels are inserted with textContent: they are data, not markup.
+  function wire(root: HTMLElement) {
+    if (root.dataset.wired) return;
+    root.dataset.wired = "1";
+    const tip = root.querySelector<HTMLElement>(".viz-tooltip");
+    if (!tip) return;
+    const valueEl = tip.querySelector<HTMLElement>(".viz-tooltip-value");
+    const labelEl = tip.querySelector<HTMLElement>(".viz-tooltip-label");
+
+    const show = (el: Element) => {
+      const g = el as SVGGElement;
+      if (valueEl) valueEl.textContent = g.dataset.tipValue ?? "";
+      if (labelEl) labelEl.textContent = g.dataset.tipLabel ?? "";
+      tip.hidden = false;
+      const bar = g.querySelector(".viz-bar") ?? g;
+      const r = bar.getBoundingClientRect();
+      const box = root.getBoundingClientRect();
+      const left = Math.min(
+        r.right - box.left + 8,
+        box.width - tip.offsetWidth
+      );
+      tip.style.left = `${Math.max(0, left)}px`;
+      tip.style.top = `${r.top - box.top - tip.offsetHeight - 6}px`;
+    };
+    const hide = () => {
+      tip.hidden = true;
+    };
+
+    root.querySelectorAll(".viz-hit").forEach(el => {
+      el.addEventListener("pointerenter", () => show(el));
+      el.addEventListener("pointerleave", hide);
+      el.addEventListener("focus", () => show(el));
+      el.addEventListener("blur", hide);
+    });
+  }
+
+  function init() {
+    document.querySelectorAll<HTMLElement>("figure.viz-root").forEach(wire);
+  }
+  init();
+  document.addEventListener("astro:page-load", init);
+</script>

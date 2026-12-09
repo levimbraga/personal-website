@@ -55,6 +55,7 @@ An entry can carry tags from all four.
 | `linux` | Linux as an operating environment. |
 | `docker` | Containers and images. |
 | `git` | Git itself — history, hooks, workflow. |
+| `gpu` | GPUs and CUDA — kernels, timing, memory transfers, the libraries that drive them. |
 
 ### Subject
 
@@ -71,7 +72,9 @@ An entry can carry tags from all four.
 | `security` | Attack surface and defence — authorisation, injection, sanitisation. |
 | `data-structures` | Data structures as a subject. |
 | `algorithms` | Algorithms as a subject. |
+| `simulation` | A physics or system simulation at the core of the thing — the model, and how it was validated. |
 | `web` | Browser-facing concerns — HTML, CSS, HTTP, SEO. |
+| `ai-agents` | Coding agents and LLM agents as the subject or the user — what they can see, how they are evaluated, what they cost. |
 
 ### Nature of the content
 

@@ -1,0 +1,336 @@
+---
+title: "SecureCargo"
+description: "Physics-tested cargo securement: a photo of a truck's load is read by a vision model, a MuJoCo simulation drives it through seven trip situations, and a planner proves the smallest fix — checked against Brazilian, US and EU rules."
+summary: "Simulate the trip before the truck leaves. Photo → MuJoCo physics in seven situations → the smallest fix that passes, proven by simulating it again. Built in three days for HackBrasil 2026."
+pubDatetime: 2026-11-20T00:42:00-03:00
+modDatetime: 2026-11-22T22:28:00-03:00
+status: "Stopped in November 2026"
+repo: "https://github.com/levimbraga/secure-cargo"
+url: "https://securecargo.app"
+tech:
+  - MuJoCo
+  - Python/FastAPI
+  - TypeScript/Hono
+  - Cloudflare Workers + Containers
+  - Next.js
+  - Claude vision
+tags:
+  - python
+  - typescript
+  - simulation
+  - cloudflare
+  - testing
+  - measurement
+  - architecture
+  - build-log
+---
+
+import BarChart from "@/components/charts/BarChart.astro";
+
+**SecureCargo checks, before a trip, whether a truck's load is distributed and
+lashed well enough to arrive intact.** The driver photographs the load. A vision
+model reads the truck, the cargo units and the lashings already in place. A
+MuJoCo physics simulation then drives the truck bed through seven trip
+situations — emergency braking, a lane change, a sharp curve, a pothole, a speed
+bump, a mountain descent in heavy rain, and long vibration on a dirt road — and
+records what slides, tips, rolls or overloads a strap. If the load fails, a
+planner finds the smallest change that makes it pass, and proves it by
+simulating again.
+
+> [!NOTE] Where this stands
+> I built it for HackBrasil 2026, in the Logistics & Automation track, in three
+> days: 288 commits between 20 and 22 November. Then I concluded it did not
+> make sense to carry the project on, and stopped. The site, the API and the
+> repository are still up, exactly as they were.
+
+It is about **securement**, not theft: whether the load is tied down correctly,
+under Brazil's CONTRAN Resolution 945/2022 for lashing and 882/2021 for weights
+and dimensions — and, later, the US (49 CFR 393, 23 CFR 658) and EU (Directive
+2014/47/EU Annex III, 96/53/EC) equivalents.
+
+![The same braking manoeuvre at 80 km/h in three frames: a flatbed truck carrying three strapped wooden pallets at steady speed, then at 49 km/h braking at 0.76 g with green and black force arrows on each pallet, then stopped](@/assets/images/securecargo-braking.png)
+
+## Three answers, not two
+
+The first version said pass or fail. That was not enough, because physics and the law
+disagree often enough to matter: a load can hold in every simulated situation
+and still break a rule. So every result, everywhere in the product, is one of
+three states:
+
+| State | Meaning |
+| --- | --- |
+| 🟢 **Approved** | Arrives intact and complies. |
+| 🟡 **Holds, but out of compliance** | Every situation holds; a rule fails. |
+| 🔴 **Does not arrive intact** | Any physics failure. Never shown when every situation holds. |
+
+The rules are the only thing that changes between countries — the physics is
+identical. The same load of concrete pipes, switched from Brazil to the US to
+the EU, gets three different verdicts without a single new simulation:
+
+![One load of four concrete pipes on a three-axle open truck, shown side by side under three rule sets. Brazil, CONTRAN 945/882: Approved, arrives intact and complies. United States, 49 CFR 393: Holds, but out of compliance — unit 1 could roll and needs chocks or a cradle. European Union, Directive 2014/47/EU: Holds, but out of compliance, with a red Dangerous deficiency badge — unit 4 is not held sideways](@/assets/images/securecargo-three-countries.png)
+
+An end-to-end test asserts that switching country makes **zero** requests to the
+simulation endpoints. Re-running only the rules is the guarantee, not a hope.
+
+## The physics
+
+```mermaid
+flowchart TD
+    PHOTO["Photo"] -->|"Claude vision<br/>structured JSON"| DRAFT["Load draft<br/>truck · units · lashings"]
+    WEIGHT["Weight<br/>typed, invoice, or a range"] --> DRAFT
+    DRAFT --> SCENE["MJCF scene<br/>generated per load"]
+    SCENE --> SIX["7 situations<br/>one container each"]
+    SIX --> RULES["Rule checks<br/>BR · US · EU"]
+    RULES --> VERDICT{"3-state verdict"}
+    VERDICT -->|"not approved"| PLAN["Planner<br/>candidates by effort"]
+    PLAN -->|"simulate again"| SIX
+    VERDICT -->|"approved"| CERT["Certificate<br/>SHA-256 + QR"]
+```
+
+The truck bed sits on slide joints and is driven by **force, not kinematics**.
+At every 2 ms step the simulation applies whatever force gives the bed the
+prescribed acceleration — after cancelling the push the cargo exerts back on it
+through contacts and lashings. Cargo and bed stay two-way coupled, and the bed
+follows the trip profile to within about a micrometre whatever it carries:
+
+```python file="backend/physics/simulate.py"
+def _drive_bed(
+    data: mujoco.MjData,
+    bed_dofs: NDArray[np.intp],
+    bed_inertia: FloatArray,
+    acceleration: FloatArray,
+) -> None:
+    """Apply the force that gives the bed the prescribed acceleration in the next step.
+
+    The cargo pushes on the bed through contacts and lashings. That reaction (taken from the
+    previous step) is cancelled, so the bed moves as prescribed whatever it carries.
+    """
+    reaction = (
+        data.qfrc_constraint[bed_dofs] + data.qfrc_passive[bed_dofs] - data.qfrc_bias[bed_dofs]
+    )
+    data.qfrc_applied[bed_dofs] = bed_inertia * acceleration - reaction # [!code highlight]
+```
+
+Lashings are tension-only springs, pretensioned through a shortened rest length,
+with stiffness EA/L₀ and a stability cap. The engineering view draws what the
+simulation is computing — here, braking at 0.76 g in slow motion, with the
+inertial force against the friction available for each pallet:
+
+![Engineering view of the simulation: a translucent truck on a checkerboard ground, three translucent pallets with straps, labels reading m·a 6.7 kN · μ·N 7.1 kN above each pallet and 305 daN on each strap, and a panel showing 51 km/h, 0.76 g braking, slow motion 0.25×](@/assets/images/securecargo-engineering-view.png)
+
+What counts as failure is written down, with the reasoning next to each number:
+
+```python file="backend/physics/verdict.py"
+# Sliding below the first value is treated as "did not move": a load that holds by friction
+# creeps well under a millimetre in the simulation.
+SLIDE_WARNING_M = 0.010
+# Beyond this the load has shifted: lashing angles and axle loads are no longer as planned.
+SLIDE_FAIL_M = 0.050
+
+TILT_WARNING_DEG = 1.0
+TILT_FAIL_DEG = 5.0
+# A cylinder lying on its side that moved and turned more than this about itself rolled
+# rather than slid. 10 degrees of a 1.6 m coil is 14 cm of rolling.
+ROLL_FAIL_DEG = 10.0
+```
+
+### Validated against the standard's own formulas
+
+The project rule was **new physics needs a source**. Every constant is tagged in
+the notes as primary, official-secondary, secondary or an explicit assumption —
+25 sources in all. Brazil publishes no design accelerations, so the 0.8 / 0.5 /
+0.5 g of the European standard EN 12195-1 are borrowed, and labelled as borrowed.
+
+Where EN 12195-1 has a closed-form answer, an automated test compares the
+simulation against it:
+
+<BarChart
+  title="Simulation vs EN 12195-1 closed-form results"
+  subtitle="Absolute deviation of the simulated threshold from the standard's formula"
+  categories={["Sliding threshold", "Tipping threshold", "Coil rolling", "Climbing a chock (a)", "Climbing a chock (b)", "Direct-lashing tension"]}
+  series={[{ name: "Deviation", values: [0.3, 0.1, 0.5, 1.1, 0.8, 2.7] }]}
+  unit="%"
+  decimals={1}
+  note="Sliding agreed within 0.1–0.3 % across cases; the bar shows the worst. Coil rolling and the chock climb came out below the formula; direct-lashing tension above it."
+/>
+
+This is validation against **formulas**, not against a real truck. Nothing was
+ever tested on a physical load.
+
+## The same model in the browser
+
+The server generates the MJCF document and a 2 ms run plan; the browser runs
+**the same document** through MuJoCo's WebAssembly build, so a driver can change
+straps, speed or road and see the result in about a second, without a request.
+Two engines that are supposed to agree drift apart silently unless something
+checks them, so parity is a function — used by both a unit test over 28 runs and
+a headless-browser end-to-end test:
+
+```ts file="frontend/lib/live/parity.ts"
+  const slideLimit = Math.max(PARITY_TOLERANCE.slide_m, PARITY_TOLERANCE.slide_relative * server.max_slide_m);
+  if (Math.abs(browser.max_slide_m - server.max_slide_m) > slideLimit) {
+    differences.push(`max slide: browser ${browser.max_slide_m} m, server ${server.max_slide_m} m`);
+  }
+  // A unit that tumbles off the bed is chaotic; its tilt only has to agree that it fell. // [!code highlight]
+  const tumbled = server.max_tilt_deg > 45 && browser.max_tilt_deg > 45;
+  if (!tumbled && Math.abs(browser.max_tilt_deg - server.max_tilt_deg) > PARITY_TOLERANCE.tilt_deg) {
+    differences.push(`max tilt: browser ${browser.max_tilt_deg} deg, server ${server.max_tilt_deg} deg`);
+  }
+```
+
+On the eight demo runs the browser and the server matched across all 990
+keyframes. Browser results are still labelled *live, not certified*: a
+certificate only ever uses the server's numbers.
+
+## The smallest fix, proven
+
+"Add more straps" is always an answer and rarely a useful one. The planner tries
+candidates in order of effort — move the units, add straps, an anti-slip mat,
+diagonals, edge protectors — simulates the winner through all seven situations,
+and then tries to make it *smaller*: drop each step in turn, and if the load
+still holds without it, the smaller fix wins.
+
+```python file="backend/planner/plan.py"
+    # Minimality: drop each step in turn; a candidate that still holds without it wins.
+    by_steps = {c.steps: c for c in on_paper}
+    improved = True
+    while improved and winner.steps:
+        improved = False
+        for step in winner.steps:
+            fewer = tuple(s for s in winner.steps if s != step)
+            smaller = by_steps.get(fewer)
+            if smaller is None or smaller is winner:
+                continue
+            if smaller.draft.model_dump_json() not in tried:
+                rounds += 1
+            if holds(smaller) and ( # [!code highlight]
+                not (prefer_wall and wall_ok) or _wall_ok(storage, smaller.draft)
+            ):
+                winner, improved = smaller, True
+                break
+```
+
+A fixed load ends in a certificate: the situations, the rule checks, the axle
+loads, a SHA-256 of the canonical content and a QR code to a public
+verification page.
+
+![A SecureCargo load certificate SC-5GM4-T7N3 marked "Fixed and proven: a new photo of the fixed load passes", with a render of three strapped pallets, a QR code to securecargo.app/verify, the truck and cargo, seven situations all marked holds, and six CONTRAN article checks all marked passes](@/assets/images/securecargo-certificate.png)
+
+## Making seven simulations fit in a phone's patience
+
+The physics runs in a Python container on Cloudflare Containers, behind a
+TypeScript Worker that owns authentication, the database, quotas and the budget
+cap — so lists and dashboards never wake the container. The first deployment ran
+the seven situations one after another on one `basic` instance. A `basic`
+instance is a quarter of a vCPU: 12 seconds of CPU took 48 seconds of wall time.
+
+The fix was to stop running them in sequence. The Worker sends each situation to
+its own container instance and waits for all of them, so a battery costs about as
+long as its slowest situation:
+
+```ts file="backend/worker/src/fanout.ts"
+	const [checks, ...runs] = await Promise.all([
+		post<{
+			draft: unknown;
+			scenario: unknown;
+			axle_loads: unknown[];
+			en_12195_1: unknown[];
+			contran_945: { status: string }[];
+			checklist?: BatteryJson["checklist"];
+			country?: string;
+			rules?: BatteryJson["rules"];
+			recommendation: unknown;
+		}>(
+			call,
+			"/battery/checks",
+			{ draft },
+		),
+		...SITUATIONS.map((situation) =>
+			post<{ situation: Situation; result: unknown }>(call, "/battery/situation", { draft, situation }, `s-${situation}`), // [!code highlight]
+		),
+	]);
+```
+
+<BarChart
+  title="Wall time before and after the fan-out"
+  subtitle="Seconds, same instance type and plan"
+  categories={["7-situation battery", "Fix (planner + proof)"]}
+  series={[
+    { name: "One instance, in sequence", values: [66, 128] },
+    { name: "One instance per situation, cold", values: [15, 15] },
+  ]}
+  unit=" s"
+  note="Before: a battery took 50–66 s and a fix up to 128 s. After: 15 s cold, 6 s warm for a battery. Measured on the live API."
+/>
+
+Then I measured what it costs, because seven containers instead of one is not
+free: about **US$0.015 per inspection** beyond the plan's included usage, roughly
+2.4× the estimate — a proof runs about 2.2 batteries, which the estimate had not
+counted. The idle baseline is about US$2 a month, mostly health checks.
+
+## Perception was the weak link, and I parked it
+
+The vision model was chosen by measurement, on 21 load photos at phone
+resolution, three models, one prompt:
+
+<BarChart
+  title="Reading restraints from a photo, by model"
+  subtitle="Share of photos where the model got it right"
+  categories={["Haiku 5.5", "Sonnet 5.5", "Opus 5.5"]}
+  series={[
+    { name: "Restraint kind (of 21 photos)", values: [61.9, 85.7, 85.7] },
+    { name: "Ropes found (of 9 photos with ropes)", values: [55.6, 88.9, 88.9] },
+  ]}
+  unit="%"
+  decimals={0}
+  max={100}
+  note="Cost per photo: $0.0012, $0.0162, $0.0326. Mean error in the restraint count: 3.1, 1.5, 1.0 — which is why Opus won. The ground truth was annotated with an AI assistant, not an independent labeller."
+/>
+
+Even the best model counted the cargo units exactly in only 6 of 14 photos. So
+two decisions: **the model never estimates weight** — the schema has no weight
+field, and the prompt forbids it; weight is typed, read from the invoice, or
+given as a range, with the simulation run at the top of the range and the result
+labelled *weight estimated* — and **every reading is editable**. On 21 November
+perception was parked deliberately: the product had to be correct for whatever
+the photo reading returned, and the reading could improve later.
+
+## What three days produced
+
+<BarChart
+  title="Commits per day"
+  categories={["20 Nov", "21 Nov", "22 Nov"]}
+  series={[{ name: "Commits", values: [133, 113, 42] }]}
+  note="Built with Claude Code as a coding assistant, as the repository's README states. The physics, the rule checks and the planner are deterministic code; the model only reads photos."
+/>
+
+- **About 62,000 lines:** 18,290 Python, 24,272 TypeScript, 19,671 TSX, 329 SQL
+  across 11 migrations.
+- **1,354 passing tests in the last run:** 479 pytest, 173 Worker (Vitest), 664
+  frontend unit, 38 Playwright end-to-end.
+- **Lighthouse mobile:** 95–100 performance and 100 accessibility on every page
+  measured.
+- **A rules audit** checked 131 rules across the three jurisdictions: 65 right,
+  8 wrong, 21 missing, 16 resting on assumptions, 21 out of scope. The ten most
+  important were fixed; the rest are listed.
+
+## Why it stops here
+
+The honest version is short: three days in, I concluded it did not make sense to
+carry the project on, and I stopped on 22 November, eight days before the
+deadline. Everything described above still runs on the live site, and the
+repository stays public as it was.
+
+What it would have needed, had it continued:
+
+- **A real phone and a real load.** Every check ran in headless Chromium with a
+  software GPU. No physical phone, no physical truck.
+- **Perception**, which was parked: unit counts from photos are not reliable yet.
+- **The physics model's known gaps:** straps over round cargo are anchored at box
+  corners; the truck has no suspension, roll or yaw; cargo nets are not modelled
+  because no open source gives their restraint capacity; truck presets are
+  illustrative.
+- **The planner's limits:** it simulates at most five candidates, and some heavy
+  or stacked loads end with no proven fix.
+- **Engineering certification** was always out of scope. The certificate says so
+  at the bottom: a decision-support tool, not an engineering certification.
