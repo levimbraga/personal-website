@@ -1,0 +1,85 @@
+\documentclass[letterpaper,11pt]{article}
+\usepackage[english]{babel}
+\input{preamble}
+
+\begin{document}
+
+%----------HEADING----------
+\begin{center}
+    {\Huge \textbf{Levi Maia Braga}} \\ \vspace{2pt}
+    \small \href{mailto:levi@levimbraga.dev}{\underline{levi@levimbraga.dev}} $|$
+    \href{https://levimbraga.dev}{\underline{levimbraga.dev}} $|$
+    \href{https://linkedin.com/in/levimbraga}{\underline{linkedin.com/in/levimbraga}} $|$
+    \href{https://github.com/levimbraga}{\underline{github.com/levimbraga}} $|$
+    Jundiaí, SP, Brazil
+\end{center}
+
+%-----------EDUCATION-----------
+\section{Education}
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {Centro Universitário Padre Anchieta}{Jundiaí, SP, Brazil}
+      {Bachelor of Science in Computer Science $|$ GPA: 9.5/10.0}{Aug. 2024 -- Expected Dec. 2028}
+      \resumeItemListStart
+        \resumeItem{\textbf{Relevant coursework:} Artificial Intelligence, Data Structures, Databases, Back-end and DevOps, Operating Systems, Cloud Computing, Calculus I--II}
+      \resumeItemListEnd
+    \resumeSubheading
+      {Pontifical Catholic University of Rio Grande do Sul (PUCRS)}{}
+      {Technologist in Systems Analysis and Development (online) $|$ Coursework completed}{May 2024 -- Oct. 2026}
+  \resumeSubHeadingListEnd
+
+%-----------PROJECTS-----------
+\section{Projects}
+    \resumeSubHeadingListStart
+
+      \resumeProjectHeading
+          {\href{https://levimbraga.dev/projects/ormaos/}{\underline{\textbf{Ormaos}}} $|$ \emph{Python, AI agents, LLM evaluation, Docker, GitHub Actions}}{Nov. 2026}
+          \resumeItemListStart
+            \resumeItem{Created Ormaos, an open-source Python tool that records what happened inside a program's execution and hands that context to \textbf{AI coding agents} through a CLI: calls, exceptions (including those swallowed by an \texttt{except}), I/O to SQLite, files, subprocesses and HTTP, logs, DataFrames and tensors, with \texttt{sys.monitoring} (PEP 669)}
+            \resumeItem{\textbf{Measured the effect on an LLM agent} with questions written blind by a model that never saw Ormaos and graded by an independent oracle: in 108 isolated runs of a Claude agent over 9 programs, it answered 202 of 213 questions right with the recording, against 147 with only the code and 186 with a raw trace; 1 wrong answer in 852}
+            \resumeItem{Built a \textbf{controlled environment to compare coding agents}: identical Docker containers, network limited to the model's server (checked by a canary), isolated HOME, and expectations committed before every run}
+            \resumeItem{Took it from zero to an MVP in 3 days by \textbf{orchestrating coding agents} (Claude Code) with specs and automated verification: 200+ tests (pytest), CI on Python 3.12 to 3.14, and agent-facing docs at \href{https://docs.ormaos.com}{\underline{docs.ormaos.com}} (llms.txt and a reference generated from the real CLI)}
+          \resumeItemListEnd
+
+      \resumeProjectHeading
+          {\href{https://levimbraga.dev/projects/securecargo/}{\underline{\textbf{SecureCargo}}} $|$ \emph{Python, MuJoCo, FastAPI, Claude (vision), Next.js, Cloudflare Workers}}{Nov. 2026}
+          \resumeItemListStart
+            \resumeItem{Built in 3 days a \textbf{physical AI} system that checks how a truck's load is secured: Claude reads a photo of the load, a \textbf{MuJoCo physics simulation} tests it in 7 trip situations (braking, curves, potholes), and a planner finds the smallest fix, checked against Brazilian, US and EU rules}
+            \resumeItem{Validated the simulation against the closed-form equations of the EN 12195-1 standard, and chose the vision model by my own evaluation of 3 Claude models on 21 real photos}
+          \resumeItemListEnd
+
+      \resumeProjectHeading
+          {\href{https://levimbraga.dev/projects/serpvive/}{\underline{\textbf{SerpVive}}} $|$ \emph{TypeScript, PostgreSQL, LLMs (Claude and OpenAI)}}{Mar. -- Apr. 2026}
+          \resumeItemListStart
+            \resumeItem{Built and deployed a production web application that ingests Google Search Console data through cron-scheduled pipelines and flags pages losing organic traffic, running unattended}
+            \resumeItem{Designed a deterministic statistical scoring engine (decay over a 16-month window, 7/28-day velocity, seasonality and a noise filter) and integrated LLMs through their APIs only in the step that needs interpretation, with failover across four providers of three external APIs}
+          \resumeItemListEnd
+
+      \resumeProjectHeading
+          {\href{https://levimbraga.dev/projects/gpu-bench/}{\underline{\textbf{gpu-bench}}} $|$ \emph{Python, PyTorch, CUDA, CuPy, NumPy}}{Oct. 2026}
+          \resumeItemListStart
+            \resumeItem{Built a GPU benchmark (matrix multiply, SAXPY, reduction and host-to-device copies) comparing NumPy, CuPy and PyTorch with CUDA events; measured 6.5 TFLOP/s on an RTX 2060 and 4.4 TFLOP/s on a Tesla T4, 38$\times$ faster than NumPy on the CPU, with a prediction written before every run}
+          \resumeItemListEnd
+
+    \resumeSubHeadingListEnd
+
+%-----------TECHNICAL SKILLS-----------
+\section{Technical Skills}
+ \begin{itemize}[leftmargin=0.15in, label={}]
+    \small{\item{
+     \textbf{AI}{: LLMs (Claude, OpenAI), AI agents, agent and model evaluation, prompt engineering, LLM API integration, computer vision with LLMs, physics simulation (MuJoCo), PyTorch, CUDA} \\
+     \textbf{Languages}{: Python, TypeScript, SQL (PostgreSQL), Bash} \\
+     \textbf{Software Engineering}{: automated testing (pytest, Vitest, Playwright), static typing (\texttt{mypy -{}-strict}), CI/CD (GitHub Actions), REST APIs (FastAPI), Docker, scheduled pipelines, data modeling} \\
+     \textbf{Tools}{: Git, Linux, uv, ruff, Next.js, React, Cloudflare (Workers, Pages, D1, R2), Vercel, Claude Code}
+    }}
+ \end{itemize}
+
+%-----------LANGUAGES-----------
+\section{Languages}
+ \begin{itemize}[leftmargin=0.15in, label={}]
+    \small{\item{
+     \textbf{English}{: advanced (lived in the United States as a child), fluent technical writing;} \textbf{Portuguese}{: native}
+    }}
+ \end{itemize}
+
+\end{document}

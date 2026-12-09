@@ -31,3 +31,6 @@ public/pagefind
 
 # docker compose
 compose.override.yaml
+
+# resume/build.sh output (the English PDF is copied to public/)
+resume/build/

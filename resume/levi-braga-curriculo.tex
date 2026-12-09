@@ -1,0 +1,85 @@
+\documentclass[letterpaper,11pt]{article}
+\usepackage[brazilian]{babel}
+\input{preamble}
+
+\begin{document}
+
+%----------CABEÇALHO----------
+\begin{center}
+    {\Huge \textbf{Levi Maia Braga}} \\ \vspace{2pt}
+    \small \href{mailto:levi@levimbraga.dev}{\underline{levi@levimbraga.dev}} $|$
+    \href{https://levimbraga.dev}{\underline{levimbraga.dev}} $|$
+    \href{https://linkedin.com/in/levimbraga}{\underline{linkedin.com/in/levimbraga}} $|$
+    \href{https://github.com/levimbraga}{\underline{github.com/levimbraga}} $|$
+    Jundiaí, SP
+\end{center}
+
+%-----------FORMAÇÃO-----------
+\section{Formação}
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {Centro Universitário Padre Anchieta}{Jundiaí, SP}
+      {Bacharelado em Ciência da Computação $|$ Média 9,5/10}{Ago. 2024 -- Dez. 2028 (previsão)}
+      \resumeItemListStart
+        \resumeItem{\textbf{Disciplinas relevantes:} Inteligência Artificial, Estruturas de Dados, Bancos de Dados, Back-end e DevOps, Sistemas Operacionais, Computação em Nuvem, Cálculo I--II}
+      \resumeItemListEnd
+    \resumeSubheading
+      {Pontifícia Universidade Católica do Rio Grande do Sul (PUCRS)}{}
+      {Tecnólogo em Análise e Desenvolvimento de Sistemas (on-line) $|$ Disciplinas concluídas}{Mai. 2024 -- Out. 2026}
+  \resumeSubHeadingListEnd
+
+%-----------PROJETOS-----------
+\section{Projetos}
+    \resumeSubHeadingListStart
+
+      \resumeProjectHeading
+          {\href{https://levimbraga.dev/projects/ormaos/}{\underline{\textbf{Ormaos}}} $|$ \emph{Python, agentes de IA, avaliação de LLMs, Docker, GitHub Actions}}{Nov. 2026}
+          \resumeItemListStart
+            \resumeItem{Criei o Ormaos, ferramenta open source em Python que grava o que aconteceu dentro de uma execução e entrega esse contexto a \textbf{agentes de IA} de código por uma CLI: chamadas, exceções (inclusive as engolidas por \texttt{except}), I/O de SQLite, arquivos, subprocessos e HTTP, logs, DataFrames e tensores, com \texttt{sys.monitoring} (PEP 669)}
+            \resumeItem{\textbf{Medi o efeito em um agente LLM} com perguntas escritas às cegas por um modelo que nunca viu o Ormaos e corrigidas por um oráculo independente: em 108 execuções isoladas de um agente Claude em 9 programas, acertou 202 de 213 com a gravação, contra 147 só com o código e 186 com um trace bruto; 1 erro em 852 respostas}
+            \resumeItem{Construí um \textbf{ambiente controlado para comparar agentes} de código: containers Docker idênticos, rede restrita ao servidor do modelo (com teste canário), HOME isolado e expectativa registrada antes de cada rodada}
+            \resumeItem{Levei do zero ao MVP em 3 dias \textbf{orquestrando agentes de código} (Claude Code) com especificação e verificação automática: 200+ testes (pytest), CI em Python 3.12 a 3.14 e documentação para agentes em \href{https://docs.ormaos.com}{\underline{docs.ormaos.com}} (llms.txt e referência gerada da CLI real)}
+          \resumeItemListEnd
+
+      \resumeProjectHeading
+          {\href{https://levimbraga.dev/projects/securecargo/}{\underline{\textbf{SecureCargo}}} $|$ \emph{Python, MuJoCo, FastAPI, Claude (visão), Next.js, Cloudflare Workers}}{Nov. 2026}
+          \resumeItemListStart
+            \resumeItem{Construí em 3 dias um sistema de \textbf{IA física} que verifica a amarração da carga de um caminhão: o Claude lê a foto da carga, uma \textbf{simulação física em MuJoCo} testa a carga em 7 situações de viagem (frenagem, curva, buraco) e um planejador acha a menor correção, checada contra as regras do CONTRAN, dos EUA e da UE}
+            \resumeItem{Validei a simulação contra as equações da norma EN 12195-1 e escolhi o modelo de visão por uma avaliação própria de 3 modelos Claude em 21 fotos reais}
+          \resumeItemListEnd
+
+      \resumeProjectHeading
+          {\href{https://levimbraga.dev/projects/serpvive/}{\underline{\textbf{SerpVive}}} $|$ \emph{TypeScript, PostgreSQL, LLMs (Claude e OpenAI)}}{Mar. -- Abr. 2026}
+          \resumeItemListStart
+            \resumeItem{Construí e coloquei em produção uma aplicação web que ingere dados do Google Search Console por pipelines agendados (cron) e sinaliza páginas perdendo tráfego orgânico, rodando sem supervisão}
+            \resumeItem{Projetei um motor de pontuação estatística determinístico (decaimento em 16 meses, velocidade em 7/28 dias, sazonalidade e filtro de ruído) e integrei LLMs via API só na etapa que exige interpretação, com failover entre quatro provedores de três APIs externas}
+          \resumeItemListEnd
+
+      \resumeProjectHeading
+          {\href{https://levimbraga.dev/projects/gpu-bench/}{\underline{\textbf{gpu-bench}}} $|$ \emph{Python, PyTorch, CUDA, CuPy, NumPy}}{Out. 2026}
+          \resumeItemListStart
+            \resumeItem{Construí um benchmark de GPU (multiplicação de matrizes, SAXPY, redução e cópias host-device) comparando NumPy, CuPy e PyTorch com eventos CUDA; medi 6,5 TFLOP/s em uma RTX 2060 e 4,4 TFLOP/s em uma Tesla T4, 38$\times$ mais rápido que o NumPy na CPU, com previsão registrada antes de cada medição}
+          \resumeItemListEnd
+
+    \resumeSubHeadingListEnd
+
+%-----------HABILIDADES-----------
+\section{Habilidades Técnicas}
+ \begin{itemize}[leftmargin=0.15in, label={}]
+    \small{\item{
+     \textbf{IA}{: LLMs (Claude, OpenAI), agentes de IA, avaliação de agentes e de modelos, engenharia de prompt, integração de LLMs via API, visão computacional com LLMs, simulação física (MuJoCo), PyTorch, CUDA} \\
+     \textbf{Linguagens}{: Python, TypeScript, SQL (PostgreSQL), Bash} \\
+     \textbf{Engenharia de Software}{: testes automatizados (pytest, Vitest, Playwright), tipagem estática (\texttt{mypy -{}-strict}), CI/CD (GitHub Actions), APIs REST (FastAPI), Docker, pipelines agendados, modelagem de dados} \\
+     \textbf{Ferramentas}{: Git, Linux, uv, ruff, Next.js, React, Cloudflare (Workers, Pages, D1, R2), Vercel, Claude Code}
+    }}
+ \end{itemize}
+
+%-----------IDIOMAS-----------
+\section{Idiomas}
+ \begin{itemize}[leftmargin=0.15in, label={}]
+    \small{\item{
+     \textbf{Inglês}{: avançado (morei nos Estados Unidos na infância), escrita técnica fluente;} \textbf{Português}{: nativo}
+    }}
+ \end{itemize}
+
+\end{document}
