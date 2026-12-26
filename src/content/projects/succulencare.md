@@ -1,7 +1,7 @@
 ---
 title: "SucculenCare"
-description: "A succulent care site with 64 guides, an index of 357 plants and free calculators for water, soil and pet safety. Static pages on Cloudflare, with the data checked at build time."
-summary: "A site about keeping succulents alive: 64 guides, 357 plants from A to Z, and free tools for watering, soil and pet safety. It began as a mobile app; the site is what stayed."
+description: "A succulent care site with 60+ guides, an index of 357 plants and free calculators for water, soil and pet safety. Static pages on Cloudflare, with the data checked at build time."
+summary: "A site about keeping succulents alive: 60+ guides, 357 plants from A to Z, and free tools for watering, soil and pet safety. It began as a mobile app; the site is what stayed."
 pubDatetime: 2025-11-21T09:00:00-03:00
 modDatetime: 2026-12-26T12:00:00-03:00
 status: "Live"
@@ -27,9 +27,12 @@ cover:
 ---
 
 **[SucculenCare](https://www.succulencare.com) helps people keep succulents
-alive.** It has 64 guides, an index of 357 plants and a few free calculators. It
+alive.** It has 60+ guides, an index of 357 plants and a few free calculators. It
 is in English and free to use. Many of the guides carry Amazon affiliate links,
 marked as paid.
+
+I designed the rules, the data checks and the structure, and built it with Claude
+Code.
 
 Someone with a sick plant often does not know its name. So the home page starts
 from what they can see: pick "mushy, yellow leaves" or "white cottony tufts",
@@ -69,6 +72,10 @@ middleware and the API routes went too. Every page is now an HTML file made at
 build time. The only code that runs on a request is a small Worker that writes
 the RSS feeds Pinterest reads.
 
+In the 12 months before the rebuild, the site appeared 405,000 times in Google
+Search and got 1,682 clicks. Turning more of those views into visits is the main
+goal now.
+
 ## The calculator gives a range, not an order
 
 "Water every ten days" is wrong for most pots. The
@@ -97,7 +104,7 @@ site says they are not listed, and to keep them out of reach.
 
 The plant index shows the same information, and a mistake here could hurt an
 animal. So the build compares the index with the reasons behind each answer, and
-stops if they ever disagree. Five guides, including the ones on
+stops if they ever disagree. Several guides, including the ones on
 [cats](https://www.succulencare.com/blog/are-succulents-poisonous-to-cats-toxic-safe-guide)
 and [dogs](https://www.succulencare.com/blog/are-succulents-poisonous-to-dogs-toxic-safe-guide),
 read from that same file.
@@ -127,8 +134,7 @@ leaves and specks of soil fixed that. Each one is labelled as an illustration.
 
 ## Written with Claude, under written rules
 
-I built the site with Claude Code, and since late December Claude also
-researches and drafts guides on a daily routine. I read and approve each one
+Since late December Claude also researches and drafts guides on a daily routine. I read and approve each one
 before it is published. The process has written rules:
 
 - At most two pages a day, counting rewrites.
@@ -142,7 +148,7 @@ The routine is new, and I do not know yet how well it holds up over months.
 
 ## What is still missing
 
-- **Old guides.** 45 of the 64 are still in the queue to be checked against
+- **Old guides.** Most of the older guides are still waiting to be checked against
   sources and rewritten.
 - **Depth in the index.** Most of the 357 plants have the basics and no full
   guide of their own.
